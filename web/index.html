@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cal-culator</title>
+  <meta name="theme-color" content="#f7f3ee">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Cal-culator">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700&family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- מסך התחברות / הרשמה -->
+  <main id="auth" class="auth" hidden>
+    <div class="auth__logo" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1 class="auth__title">Cal-culator</h1>
+    <p class="auth__sub">סופרים כרטיסים, צוברים נקודות</p>
+
+    <div class="seg" role="tablist">
+      <button type="button" role="tab" data-auth="login" class="is-active">כניסה</button>
+      <button type="button" role="tab" data-auth="signup">הרשמה</button>
+    </div>
+
+    <form id="authForm" class="auth__form" autocomplete="on">
+      <label class="field">
+        <span>שם משתמש</span>
+        <input id="username" name="username" type="text" autocomplete="username"
+               autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>
+      </label>
+      <label class="field">
+        <span>סיסמה</span>
+        <input id="password" name="password" type="password" autocomplete="current-password"
+               minlength="6" required>
+      </label>
+      <p id="authError" class="auth__error" role="alert" hidden></p>
+      <button id="authSubmit" class="btn" type="submit">כניסה</button>
+    </form>
+    <p id="localNote" class="auth__note" hidden>מצב מקומי: עד לחיבור Supabase הנתונים נשמרים רק במכשיר הזה.</p>
+  </main>
+
+  <!-- האפליקציה -->
+  <main id="app" class="app" hidden>
+    <nav class="seg" role="tablist">
+      <button type="button" role="tab" data-view="home" class="is-active">מסך בית</button>
+      <button type="button" role="tab" data-view="history">היסטוריית מכירות</button>
+    </nav>
+
+    <div class="bar">
+      <button id="logout" class="pill pill--user" type="button">
+        <span id="userName"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="sr">יציאה</span>
+      </button>
+      <select id="month" class="pill pill--month" aria-label="בחירת חודש"></select>
+    </div>
+
+    <section class="stats" aria-live="polite">
+      <div class="stat">
+        <span class="stat__label">נקודות החודש</span>
+        <strong id="monthPts" class="stat__num">0</strong>
+      </div>
+      <div class="stat">
+        <span class="stat__label">נקודות היום</span>
+        <strong id="todayPts" class="stat__num">0</strong>
+      </div>
+    </section>
+
+    <section id="home" class="cards"></section>
+    <section id="history" class="history" hidden></section>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

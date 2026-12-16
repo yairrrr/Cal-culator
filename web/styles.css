@@ -1,0 +1,376 @@
+:root {
+  --bg: #f7f3ee;
+  --surface: #fbf9f6;
+  --line: #e4ded6;
+  --ink: #0f1535;
+  --muted: #5b5f73;
+  --danger: #b3261e;
+  --radius: 22px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+html { background: var(--bg); }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: Heebo, -apple-system, "SF Pro Text", "Segoe UI", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+:focus-visible { outline: 3px solid #4c6fff; outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.app, .auth {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px);
+}
+
+/* ---------- בורר מקטעים ---------- */
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.seg button {
+  min-height: 46px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 17px;
+  transition: background .2s, color .2s;
+}
+.seg button.is-active { background: var(--ink); color: #fff; }
+
+/* ---------- סרגל עליון ---------- */
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+.pill {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 500;
+  font-size: 16px;
+}
+.pill--user { display: inline-flex; align-items: center; gap: 8px; max-width: 50%; color: var(--muted); }
+.pill--user span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill--user svg { width: 18px; height: 18px; flex: none; }
+.pill--month {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: 40px;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%230f1535' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat left 14px center / 18px;
+}
+
+/* ---------- סיכום נקודות ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 16px;
+  padding: 18px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(15, 21, 53, .05);
+}
+.stat { text-align: center; padding: 0 8px; }
+.stat + .stat { border-inline-start: 1px solid var(--line); }
+.stat__label { display: block; font-size: 16px; color: var(--muted); }
+.stat__num {
+  display: block;
+  margin-top: 2px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.stat__num.bump { animation: bump .35s ease; }
+@keyframes bump { 40% { transform: scale(1.12); } }
+
+/* ---------- כרטיסים ---------- */
+.cards { display: grid; gap: 18px; margin-top: 24px; padding: 0 6%; }
+.card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.06 / 1;
+  border-radius: 20px;
+  overflow: hidden;
+  container-type: inline-size;
+  direction: ltr;
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .18), 0 14px 26px -10px var(--glow);
+  transition: transform .15s ease, box-shadow .15s ease;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.card:active { transform: scale(.97); }
+.card.added { animation: added .4s ease; }
+@keyframes added { 35% { transform: scale(.95); } 70% { transform: scale(1.02); } }
+
+.card--cold  { --c1: #2a63c9; --c2: #123d93; --c3: #0a2663; --glow: rgba(18, 61, 147, .65); }
+.card--hot   { --c1: #cf4a82; --c2: #a11f58; --c3: #6f1038; --glow: rgba(161, 31, 88, .6); }
+.card--other { --c1: #25a877; --c2: #0f7a54; --c3: #075038; --glow: rgba(15, 122, 84, .6); }
+.card--conversion { --c1: #f2bf2c; --c2: #d99a0b; --c3: #a56a00; --glow: rgba(201, 138, 6, .6); }
+.card--conversion .card__num, .card--conversion .card__name { color: #fff6d8; }
+
+.card__face {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--c1) 0%, var(--c2) 45%, var(--c3) 100%);
+}
+.card__face::after { /* ברק עדין */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .25);
+  pointer-events: none;
+}
+.card__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card__content { position: absolute; inset: 0; transition: opacity .25s ease; }
+.card.is-asking { cursor: default; }
+.card.is-asking:active { transform: none; }
+.card.is-asking .card__content { opacity: 0; }
+
+/* ---------- שאלות על הכרטיס ---------- */
+.card__quiz {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 7%;
+  direction: rtl;
+  background: rgba(0, 0, 0, .14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease;
+}
+.card.is-asking .card__quiz { opacity: 1; pointer-events: auto; }
+.q {
+  display: flex;
+  align-items: center;
+  gap: 2.6cqw;
+  height: 14.5cqw;
+  overflow: hidden;
+  transition: height .3s ease, opacity .25s ease;
+}
+.q.is-gone { height: 0; opacity: 0; }
+.q__text {
+  flex: 1;
+  font-family: "Frank Ruhl Libre", Georgia, serif;
+  font-size: 6.2cqw;
+  font-weight: 700;
+  color: #fff;
+  text-align: start;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.q__btn {
+  flex: none;
+  width: 11.5cqw;
+  height: 11.5cqw;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, .75);
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font-size: 4.6cqw;
+  font-weight: 700;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.q__btn:active { transform: scale(.92); }
+.q__btn--yes.is-picked { background: #1fb85a; border-color: #fff; }
+.q__btn--no.is-picked { background: #e5383b; border-color: #fff; }
+
+.card__plus {
+  position: absolute;
+  right: 3.5%;
+  top: 21%;
+  width: 9cqw;
+  height: 9cqw;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .24);
+  display: grid;
+  place-items: center;
+}
+.card__plus svg { width: 52%; height: 52%; }
+.card__title, .card__pts {
+  position: absolute;
+  right: 16%;
+  direction: rtl;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+}
+.card__title { top: 13%; font-size: 6.6cqw; font-weight: 700; line-height: 1.2; }
+.card__pts { top: 32%; font-size: 4.5cqw; opacity: .92; line-height: 1.2; }
+.card__chip { position: absolute; left: 8.5%; top: 27%; width: 13cqw; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+.card__num {
+  position: absolute;
+  left: 8.5%;
+  right: 8.5%;
+  top: 56%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 6.6cqw;
+  font-weight: 500;
+  letter-spacing: .1em;
+  line-height: 1.2;
+  color: #ecd596;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 -1px 0 rgba(255, 255, 255, .22);
+  font-variant-numeric: tabular-nums;
+}
+.card__name {
+  position: absolute;
+  left: 8.5%;
+  bottom: 10%;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 3.6cqw;
+  letter-spacing: .14em;
+  color: #ecd596;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .45);
+}
+
+/* ---------- היסטוריה ---------- */
+.history { margin-top: 20px; }
+.day { margin-bottom: 18px; }
+.day__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 6px 8px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.day__head strong { color: var(--ink); font-size: 16px; }
+.day__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.sale { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; }
+.sale + .sale { border-top: 1px solid var(--line); }
+.sale.is-pending { opacity: .55; }
+.sale__chip {
+  flex: none;
+  width: 38px;
+  height: 25px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--c1), var(--c3));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.sale__main { flex: 1; min-width: 0; }
+.sale__title { display: block; font-weight: 700; font-size: 16px; }
+.sale__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sale__time { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sale__tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e6f4ec;
+  color: #14693f;
+  font-size: 12px;
+  font-weight: 500;
+}
+.sale__pts { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; direction: ltr; }
+.sale__del {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 14px;
+  transition: background .15s, color .15s;
+}
+.sale__del svg { width: 20px; height: 20px; }
+.sale__del.is-confirm { padding: 0 12px; background: var(--danger); color: #fff; }
+.empty { padding: 48px 16px; text-align: center; color: var(--muted); font-size: 16px; }
+
+/* ---------- התחברות ---------- */
+.auth { padding-top: calc(env(safe-area-inset-top) + 9vh); text-align: center; }
+.auth__logo { position: relative; width: 120px; height: 84px; margin: 0 auto 18px; }
+.auth__logo i {
+  position: absolute;
+  left: 10px;
+  width: 100px;
+  height: 50px;
+  border-radius: 9px;
+  box-shadow: 0 6px 12px -6px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.auth__logo i:nth-child(1) { top: 0;  background: linear-gradient(135deg, #25a877, #075038); transform: scale(.84); }
+.auth__logo i:nth-child(2) { top: 15px; background: linear-gradient(135deg, #cf4a82, #6f1038); transform: scale(.92); }
+.auth__logo i:nth-child(3) { top: 32px; background: linear-gradient(135deg, #2a63c9, #0a2663); }
+.auth__title { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.01em; direction: ltr; }
+.auth__sub { margin: 4px 0 26px; color: var(--muted); font-size: 16px; }
+.auth__form { margin-top: 20px; text-align: start; display: grid; gap: 14px; }
+.field span { display: block; margin: 0 6px 6px; font-size: 15px; font-weight: 500; color: var(--muted); }
+.field input {
+  width: 100%;
+  height: 54px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  font-size: 17px;
+}
+.field input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(15, 21, 53, .12); }
+.btn {
+  height: 56px;
+  margin-top: 6px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  transition: transform .15s, opacity .15s;
+}
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .6; }
+.auth__error { margin: 0 6px; color: var(--danger); font-size: 15px; }
+.auth__note { margin-top: 22px; font-size: 13px; color: var(--muted); }
+
+/* ---------- הודעה צפה ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 22px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+  box-shadow: 0 12px 28px -8px rgba(15, 21, 53, .55);
+  animation: rise .25s ease;
+  z-index: 10;
+}
+.toast button { color: #9db4ff; font-weight: 700; min-height: 32px; padding: 0 4px; white-space: nowrap; }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

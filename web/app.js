@@ -1,0 +1,466 @@
+(() => {
+  'use strict';
+
+  const CARDS = {
+    cold:  { label: 'כרטיס קר',      points: 76, serial: '0001', ask: ['ultimate', 'standing', 'marketing'] },
+    hot:   { label: 'כרטיס חם',      points: 55, serial: '0002', ask: ['ultimate', 'standing', 'marketing'] },
+    other: { label: 'יתר הכרטיסים', points: 40, serial: '0003', ask: ['standing', 'marketing'] },
+    // כרטיס זמני: מ-1.1.2027 הוא לא מוצג במסך הבית, אבל המכירות שלו נשארות בהיסטוריה
+    conversion: { label: 'הסבה', points: 25, serial: '0004', ask: [], until: new Date(2027, 0, 1) },
+  };
+  const TAP_GUARD = 350;  // מונע מהקשה כפולה לענות על שאלה שרק הופיעה
+  const CARD_REST = 700;  // מונע מהקשה נוספת לפתוח מכירה חדשה מיד אחרי סיום
+  // שאלות כן/לא אחרי לחיצה על כרטיס; כל "כן" מוסיף BONUS נקודות
+  const QUESTIONS = {
+    ultimate:  { text: 'הנפקה אולטימטיבית?', tag: 'אולטימטיבית' },
+    standing:  { text: 'העברת הו״ק?',        tag: 'הו״ק' },
+    marketing: { text: 'תוכן שיווקי?',       tag: 'שיווקי' },
+  };
+  const BONUS = 10;
+  const cfg = window.APP_CONFIG || {};
+  const $ = (s) => document.querySelector(s);
+
+  /* ================= שכבת נתונים ================= */
+
+  function base32(bytes) {
+    const A = 'abcdefghijklmnopqrstuvwxyz234567';
+    let bits = 0, val = 0, out = '';
+    for (const b of bytes) {
+      val = (val << 8) | b; bits += 8;
+      while (bits >= 5) { out += A[(val >>> (bits - 5)) & 31]; bits -= 5; }
+      val &= (1 << bits) - 1;
+    }
+    if (bits) out += A[(val << (5 - bits)) & 31];
+    return out;
+  }
+  const normName = (n) => n.trim().toLowerCase();
+
+  function cloudStore() {
+    const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    const toEmail = (name) => {
+      const local = 'u' + base32(new TextEncoder().encode(normName(name)));
+      if (local.length > 64) throw new Error('שם המשתמש ארוך מדי');
+      return `${local}@${cfg.emailDomain || 'cal-culator.app'}`;
+    };
+    const userOf = (session) => session?.user
+      ? { id: session.user.id, name: session.user.user_metadata?.username || '' } : null;
+    const row = (r) => ({ id: r.id, type: r.card_type, points: r.points, extras: r.extras || [], at: new Date(r.sold_at).getTime() });
+    const check = (error) => {
+      if (!error) return;
+      const m = error.message || '';
+      if (/already registered/i.test(m)) throw new Error('שם המשתמש כבר תפוס');
+      if (/invalid login/i.test(m)) throw new Error('שם משתמש או סיסמה שגויים');
+      if (/password/i.test(m)) throw new Error('הסיסמה חייבת להכיל לפחות 6 תווים');
+      if (/fetch|network/i.test(m)) throw new Error('אין חיבור לשרת, נסה שוב');
+      throw new Error('שגיאה: ' + m);
+    };
+    return {
+      local: false,
+      async current() { return userOf((await sb.auth.getSession()).data.session); },
+      async signUp(name, password) {
+        const { data, error } = await sb.auth.signUp({
+          email: toEmail(name), password, options: { data: { username: name.trim() } },
+        });
+        check(error);
+        if (!data.session) throw new Error('יש לכבות את "Confirm email" בהגדרות Supabase');
+        return userOf(data.session);
+      },
+      async signIn(name, password) {
+        const { data, error } = await sb.auth.signInWithPassword({ email: toEmail(name), password });
+        check(error);
+        return userOf(data.session);
+      },
+      async signOut() { await sb.auth.signOut(); },
+      async list(from, to) {
+        const { data, error } = await sb.from('sales').select('id,card_type,points,extras,sold_at')
+          .gte('sold_at', from).lt('sold_at', to).order('sold_at', { ascending: false });
+        check(error);
+        return data.map(row);
+      },
+      async first() {
+        const { data, error } = await sb.from('sales').select('sold_at').order('sold_at').limit(1);
+        check(error);
+        return data[0] ? new Date(data[0].sold_at).getTime() : null;
+      },
+      async add(type, points, extras) {
+        const { data, error } = await sb.from('sales').insert({ card_type: type, points, extras }).select().single();
+        check(error);
+        return row(data);
+      },
+      async remove(id) { check((await sb.from('sales').delete().eq('id', id)).error); },
+    };
+  }
+
+  function localStore() {
+    const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const hash = async (s) => base32(new Uint8Array(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
+    let user = get('cc.session', null);
+    const key = () => 'cc.sales.' + user.id;
+    const login = (u) => { user = u; set('cc.session', u); return u; };
+    return {
+      local: true,
+      async current() { return user; },
+      async signUp(name, password) {
+        const users = get('cc.users', {}), id = normName(name);
+        if (users[id]) throw new Error('שם המשתמש כבר תפוס');
+        users[id] = { name: name.trim(), hash: await hash(id + ':' + password) };
+        set('cc.users', users);
+        return login({ id, name: name.trim() });
+      },
+      async signIn(name, password) {
+        const id = normName(name), u = get('cc.users', {})[id];
+        if (!u || u.hash !== await hash(id + ':' + password)) throw new Error('שם משתמש או סיסמה שגויים');
+        return login({ id, name: u.name });
+      },
+      async signOut() { user = null; localStorage.removeItem('cc.session'); },
+      async list(from, to) {
+        const a = Date.parse(from), b = Date.parse(to);
+        return get(key(), []).filter((s) => s.at >= a && s.at < b).sort((x, y) => y.at - x.at);
+      },
+      async first() {
+        const all = get(key(), []);
+        return all.length ? Math.min(...all.map((s) => s.at)) : null;
+      },
+      async add(type, points, extras) {
+        const sale = { id: crypto.randomUUID(), type, points, extras, at: Date.now() };
+        set(key(), [...get(key(), []), sale]);
+        return sale;
+      },
+      async remove(id) { set(key(), get(key(), []).filter((s) => s.id !== id)); },
+    };
+  }
+
+  // ‎?local בכתובת מריץ במצב מקומי, לבדיקות בלי לגעת בנתונים האמיתיים
+  const useCloud = cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase && location.search !== '?local';
+  const store = useCloud ? cloudStore() : localStore();
+
+  /* ================= מצב ================= */
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const monthKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  const keyDate = (key) => { const [y, m] = key.split('-').map(Number); return new Date(y, m - 1, 1); };
+  const dayKey = (t) => { const d = new Date(t); return `${monthKey(d)}-${pad(d.getDate())}`; };
+  const sum = (list) => list.reduce((n, s) => n + s.points, 0);
+  const fmt = (n) => n.toLocaleString('en-US');
+
+  const state = {
+    user: null,
+    view: 'home',
+    month: monthKey(new Date()),
+    firstMonth: monthKey(new Date()),
+    cache: new Map(), // monthKey -> מכירות, מהחדשה לישנה
+  };
+  const salesOf = (key) => {
+    if (!state.cache.has(key)) state.cache.set(key, []);
+    return state.cache.get(key);
+  };
+
+  async function loadMonth(key, force) {
+    if (!force && state.cache.has(key)) return;
+    const from = keyDate(key), to = new Date(from.getFullYear(), from.getMonth() + 1, 1);
+    state.cache.set(key, await store.list(from.toISOString(), to.toISOString()));
+  }
+
+  async function refresh(force) {
+    const now = monthKey(new Date());
+    try {
+      const [first] = await Promise.all([store.first(), loadMonth(now, force), loadMonth(state.month, force)]);
+      state.firstMonth = first ? monthKey(new Date(first)) : now;
+    } catch (e) { toast(e.message); }
+    render();
+  }
+
+  /* ================= תצוגה ================= */
+
+  function setNum(el, value) {
+    const text = fmt(value);
+    if (el.textContent === text) return;
+    el.textContent = text;
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
+
+  function renderMonths() {
+    const sel = $('#month'), now = new Date();
+    const stop = state.firstMonth < state.month ? state.firstMonth : state.month;
+    const label = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
+    sel.textContent = '';
+    for (let d = new Date(now.getFullYear(), now.getMonth(), 1); monthKey(d) >= stop; d.setMonth(d.getMonth() - 1)) {
+      sel.add(new Option(label.format(d), monthKey(d)));
+    }
+    sel.value = state.month;
+  }
+
+  function renderHistory() {
+    const box = $('#history');
+    box.textContent = '';
+    const sales = salesOf(state.month);
+    if (!sales.length) {
+      box.innerHTML = '<p class="empty">עדיין אין מכירות בחודש הזה</p>';
+      return;
+    }
+    const dayFmt = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+    const timeFmt = new Intl.DateTimeFormat('he-IL', { hour: '2-digit', minute: '2-digit' });
+    const days = new Map();
+    for (const s of sales) {
+      const k = dayKey(s.at);
+      if (!days.has(k)) days.set(k, []);
+      days.get(k).push(s);
+    }
+    for (const list of days.values()) {
+      const day = document.createElement('div');
+      day.className = 'day';
+      day.innerHTML = '<div class="day__head"><strong></strong><span></span></div><ul class="day__list"></ul>';
+      day.querySelector('strong').textContent = dayFmt.format(list[0].at);
+      day.querySelector('span').textContent = `${fmt(sum(list))} נקודות`;
+      for (const s of list) {
+        const li = document.createElement('li');
+        li.className = `sale card--${s.type}${s.pending ? ' is-pending' : ''}`;
+        li.innerHTML = `<span class="sale__chip"></span>
+          <span class="sale__main"><span class="sale__title"></span><span class="sale__meta"><span class="sale__time"></span></span></span>
+          <span class="sale__pts"></span>
+          <button class="sale__del" type="button" aria-label="מחיקת מכירה">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>`;
+        li.querySelector('.sale__title').textContent = CARDS[s.type]?.label || s.type;
+        li.querySelector('.sale__time').textContent = timeFmt.format(s.at);
+        li.querySelector('.sale__pts').textContent = `+${s.points}`;
+        for (const k of s.extras || []) {
+          const tag = document.createElement('span');
+          tag.className = 'sale__tag';
+          tag.textContent = QUESTIONS[k]?.tag || k;
+          li.querySelector('.sale__meta').append(tag);
+        }
+        const del = li.querySelector('.sale__del');
+        del.disabled = !!s.pending;
+        del.addEventListener('click', () => {
+          if (del.classList.contains('is-confirm')) return removeSale(s);
+          del.classList.add('is-confirm');
+          del.textContent = 'למחוק?';
+          setTimeout(renderHistory, 3000);
+        });
+        day.querySelector('ul').append(li);
+      }
+      box.append(day);
+    }
+  }
+
+  function render() {
+    const today = dayKey(Date.now());
+    setNum($('#monthPts'), sum(salesOf(state.month)));
+    setNum($('#todayPts'), sum(salesOf(monthKey(new Date())).filter((s) => dayKey(s.at) === today)));
+    renderMonths();
+    $('#home').hidden = state.view !== 'home';
+    $('#history').hidden = state.view !== 'history';
+    document.querySelectorAll('[data-view]').forEach((b) =>
+      b.classList.toggle('is-active', b.dataset.view === state.view));
+    if (state.view === 'history') renderHistory();
+  }
+
+  function buildCards() {
+    const live = Object.entries(CARDS).filter(([, c]) => !c.until || Date.now() < c.until);
+    $('#home').innerHTML = live.map(([type, c]) => `
+      <div class="card card--${type}" role="button" tabindex="0" data-type="${type}"
+           aria-label="הוספת מכירה: ${c.label}, ${c.points} נקודות">
+        <span class="card__face">
+          <svg class="card__art" viewBox="0 0 400 194" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 0H212C150 60 92 94 0 108Z" fill="#fff" opacity=".06"/>
+            <path d="M0 112C130 92 230 128 400 58V194H0Z" fill="#000" opacity=".13"/>
+            <path d="M216 0C152 62 94 96 0 110" fill="none" stroke="#e8cf8a" stroke-width="1.2" opacity=".85" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <span class="card__content">
+          <span class="card__plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></span>
+          <span class="card__title">${c.label}</span>
+          <span class="card__pts">${c.points} נקודות</span>
+          <svg class="card__chip" viewBox="0 0 52 40" aria-hidden="true">
+            <defs><linearGradient id="g-${type}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f6e3a1"/><stop offset=".5" stop-color="#d9b256"/><stop offset="1" stop-color="#f1d788"/>
+            </linearGradient></defs>
+            <rect x="1" y="1" width="50" height="38" rx="7" fill="url(#g-${type})" stroke="#a8842f"/>
+            <path d="M1 14h15M1 26h15M36 14h15M36 26h15M16 1v38M36 1v38M16 20h20" fill="none" stroke="#a8842f" stroke-width="1.2"/>
+          </svg>
+          <span class="card__num"><span>0000</span><span>0000</span><span>0000</span><span>${c.serial}</span></span>
+          <span class="card__name">ISRAEL ISRAELI</span>
+          </span>
+          <span class="card__quiz"></span>
+        </span>
+      </div>`).join('');
+  }
+
+  // מחליף את תוכן הכרטיס בשאלות; המכירה נרשמת רק אחרי התשובה האחרונה
+  function startQuiz(card) {
+    const type = card.dataset.type, quiz = card.querySelector('.card__quiz'), yes = [];
+    let left = CARDS[type].ask.length;
+    const openedAt = performance.now();
+    quiz.innerHTML = CARDS[type].ask.map((k) => `
+      <span class="q" data-q="${k}">
+        <span class="q__text">${QUESTIONS[k].text}</span>
+        <button type="button" class="q__btn q__btn--yes" data-a="yes">כן</button>
+        <button type="button" class="q__btn q__btn--no" data-a="no">לא</button>
+      </span>`).join('');
+    card.classList.add('is-asking');
+    quiz.onclick = (e) => {
+      const btn = e.target.closest('.q__btn'), row = btn?.closest('.q');
+      if (!btn || row.classList.contains('is-done') || performance.now() - openedAt < TAP_GUARD) return;
+      row.classList.add('is-done');
+      btn.classList.add('is-picked');
+      if (btn.dataset.a === 'yes') yes.push(row.dataset.q);
+      setTimeout(() => row.classList.add('is-gone'), 320);
+      if (--left === 0) {
+        setTimeout(() => {
+          card.classList.remove('is-asking');
+          card.restUntil = performance.now() + CARD_REST;
+          quiz.textContent = '';
+          addSale(type, card, yes);
+        }, 650);
+      }
+    };
+  }
+
+  let toastTimer;
+  function toast(text, action) {
+    const el = $('#toast');
+    el.textContent = text;
+    if (action) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = action.label;
+      b.addEventListener('click', () => { el.hidden = true; action.run(); });
+      el.append(b);
+    }
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, action ? 5000 : 3500);
+  }
+
+  /* ================= פעולות ================= */
+
+  async function addSale(type, cardEl, extras) {
+    const card = CARDS[type], now = monthKey(new Date());
+    const points = card.points + BONUS * extras.length;
+    state.month = now; // מכירה חדשה תמיד נרשמת לחודש הנוכחי
+    const sale = { id: 'tmp-' + Date.now(), type, points, extras, at: Date.now(), pending: true };
+    salesOf(now).unshift(sale);
+    cardEl.classList.remove('added'); void cardEl.offsetWidth; cardEl.classList.add('added');
+    render();
+    try {
+      Object.assign(sale, await store.add(type, points, extras), { pending: false });
+      render();
+      toast(`נוסף ${card.label} · ${points} נקודות`, { label: 'ביטול', run: () => removeSale(sale) });
+    } catch (e) {
+      drop(sale); render(); toast(e.message);
+    }
+  }
+
+  function drop(sale) {
+    const list = salesOf(monthKey(new Date(sale.at)));
+    const i = list.indexOf(sale);
+    if (i >= 0) list.splice(i, 1);
+    return i;
+  }
+
+  async function removeSale(sale) {
+    const list = salesOf(monthKey(new Date(sale.at)));
+    const i = drop(sale);
+    if (i < 0) return;
+    render();
+    try {
+      await store.remove(sale.id);
+      toast('המכירה נמחקה');
+    } catch (e) {
+      list.splice(i, 0, sale); render(); toast(e.message);
+    }
+  }
+
+  /* ================= התחברות ================= */
+
+  let authMode = 'login';
+  function setAuthMode(mode) {
+    authMode = mode;
+    document.querySelectorAll('[data-auth]').forEach((b) =>
+      b.classList.toggle('is-active', b.dataset.auth === mode));
+    $('#authSubmit').textContent = mode === 'login' ? 'כניסה' : 'יצירת חשבון';
+    $('#password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    $('#authError').hidden = true;
+  }
+
+  async function submitAuth(e) {
+    e.preventDefault();
+    const name = $('#username').value, password = $('#password').value;
+    const err = $('#authError'), btn = $('#authSubmit');
+    err.hidden = true;
+    try {
+      if (!/^[\p{L}\p{N} ._-]{2,16}$/u.test(name.trim())) throw new Error('שם משתמש: 2 עד 16 אותיות או ספרות');
+      if (password.length < 6) throw new Error('הסיסמה חייבת להכיל לפחות 6 תווים');
+      btn.disabled = true;
+      enter(await (authMode === 'login' ? store.signIn(name, password) : store.signUp(name, password)));
+      $('#password').value = '';
+    } catch (ex) {
+      err.textContent = ex.message; err.hidden = false;
+    } finally { btn.disabled = false; }
+  }
+
+  function enter(user) {
+    state.user = user;
+    state.cache.clear();
+    state.view = 'home';
+    state.month = monthKey(new Date());
+    $('#userName').textContent = user.name;
+    $('#auth').hidden = true;
+    $('#app').hidden = false;
+    render();
+    refresh(true);
+  }
+
+  function showAuth() {
+    state.user = null;
+    $('#app').hidden = true;
+    $('#auth').hidden = false;
+    $('#localNote').hidden = !store.local;
+  }
+
+  /* ================= אתחול ================= */
+
+  buildCards();
+  setAuthMode('login');
+
+  $('#home').addEventListener('click', (e) => {
+    const card = e.target.closest('.card');
+    if (!card || card.classList.contains('is-asking') || performance.now() < (card.restUntil || 0)) return;
+    if (CARDS[card.dataset.type].ask.length) return startQuiz(card);
+    card.restUntil = performance.now() + CARD_REST;
+    addSale(card.dataset.type, card, []);
+  });
+  $('#home').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('card')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+  document.querySelectorAll('[data-view]').forEach((b) =>
+    b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
+  document.querySelectorAll('[data-auth]').forEach((b) =>
+    b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
+  $('#authForm').addEventListener('submit', submitAuth);
+  $('#month').addEventListener('change', async (e) => {
+    state.month = e.target.value;
+    try { await loadMonth(state.month); } catch (ex) { toast(ex.message); }
+    render();
+  });
+  $('#logout').addEventListener('click', async () => {
+    if (!confirm('לצאת מהחשבון?')) return;
+    await store.signOut();
+    showAuth();
+  });
+  // חזרה לאפליקציה (או מעבר יום/חודש) – רענון נתונים
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.user) refresh(true);
+  });
+
+  store.current().then((u) => (u ? enter(u) : showAuth())).catch(showAuth);
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
