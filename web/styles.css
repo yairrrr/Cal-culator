@@ -95,6 +95,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
+.stat__count { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; color: var(--muted); }
 .stat__num.bump { animation: bump .35s ease; }
 @keyframes bump { 40% { transform: scale(1.12); } }
 

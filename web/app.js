@@ -248,8 +248,13 @@
 
   function render() {
     const today = dayKey(Date.now());
-    setNum($('#monthPts'), sum(salesOf(state.month)));
-    setNum($('#todayPts'), sum(salesOf(monthKey(new Date())).filter((s) => dayKey(s.at) === today)));
+    const monthSales = salesOf(state.month);
+    const todaySales = salesOf(monthKey(new Date())).filter((s) => dayKey(s.at) === today);
+    const count = (n) => (n === 1 ? 'מכירה אחת' : `${n} מכירות`);
+    setNum($('#monthPts'), sum(monthSales));
+    setNum($('#todayPts'), sum(todaySales));
+    $('#monthCnt').textContent = count(monthSales.length);
+    $('#todayCnt').textContent = count(todaySales.length);
     renderMonths();
     $('#home').hidden = state.view !== 'home';
     $('#history').hidden = state.view !== 'history';
