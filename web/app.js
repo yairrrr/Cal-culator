@@ -298,7 +298,6 @@
       const users = await store.adminUsers();
       if (!state.admin || state.view !== 'admin') return;
       $('#adminTotal').textContent = fmt(users.length);
-      $('#adminActive').textContent = fmt(users.filter((u) => u.monthSales > 0).length);
       box.replaceChildren(...users.map(adminRow));
     } catch (ex) {
       box.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: ex.message }));
@@ -311,9 +310,8 @@
     const li = el('li', 'user');
     const main = el('div', 'user__main');
     main.append(el('strong', 'user__name', u.name || '(ללא שם)'));
-    const last = u.lastSale ? `מכירה אחרונה ${new Date(u.lastSale).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}` : 'עדיין אין מכירות';
     main.append(el('span', 'user__meta', u.monthSales > 0
-      ? `${fmt(u.monthSales)} מכירות החודש · ${fmt(u.monthPoints)} נקודות` : `לא פעיל החודש · ${last}`));
+      ? `${fmt(u.monthSales)} מכירות החודש · ${fmt(u.monthPoints)} נקודות` : 'אין מכירות החודש'));
     const open = el('button', 'user__btn', 'עדכון סיסמה');
     open.type = 'button';
     const head = el('div', 'user__head');
