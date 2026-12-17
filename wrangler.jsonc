@@ -1,0 +1,6 @@
+{
+  // פריסה אוטומטית ב-Cloudflare Workers: מגיש את תיקיית web כקבצים סטטיים
+  "name": "cal-culator",
+  "compatibility_date": "2025-10-01",
+  "assets": { "directory": "./web" }
+}
