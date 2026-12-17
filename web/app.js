@@ -17,6 +17,7 @@
     marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט' },
   };
   const BONUS = 10;
+  const BONUS_ENABLED = false; // מחשבון הבונוס מוסתר עד לאימות הנוסחה
   const HOURLY_WAGE = 35.4; // שכר שעתי בסיסי, בסיס לחישוב התגמול
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
@@ -488,6 +489,8 @@
   });
   document.querySelectorAll('[data-view]').forEach((b) =>
     b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
+  document.querySelector('[data-view="bonus"]').hidden = !BONUS_ENABLED;
+  document.querySelector('nav.seg').classList.toggle('seg--three', BONUS_ENABLED);
   ['#bonusTarget', '#bonusHours'].forEach((id) => $(id).addEventListener('input', saveBonus));
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
