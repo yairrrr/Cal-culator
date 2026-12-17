@@ -380,7 +380,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
 /* ---------- מחשבון הבונוס ---------- */
 .bonus { margin-top: 20px; }
-.bonus__head { display: flex; align-items: center; gap: 14px; margin: 4px 4px 18px; }
+.bonus__head { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 4px 4px 18px; text-align: center; }
 .bonus__icon {
   display: grid;
   place-items: center;
