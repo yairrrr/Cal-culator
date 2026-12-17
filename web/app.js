@@ -14,7 +14,7 @@
   const QUESTIONS = {
     ultimate:  { text: 'הנפקה אולטימטיבית?', tag: 'אולטימטיבית' },
     standing:  { text: 'העברת הו״ק?',        tag: 'הו״ק' },
-    marketing: { text: 'תוכן שיווקי?',       tag: 'שיווקי' },
+    marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט' },
   };
   const BONUS = 10;
   const cfg = window.APP_CONFIG || {};
