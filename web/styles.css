@@ -48,10 +48,11 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   border-radius: 999px;
   padding: 4px 6px;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.15;
   transition: background .2s, color .2s;
 }
+.seg--three button { font-size: 15px; }
 .seg button.is-active { background: var(--ink); color: #fff; }
 
 /* ---------- סרגל עליון ---------- */
@@ -492,3 +493,5 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .bonus__rows dt { color: var(--muted); }
 .bonus__rows dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .bonus__note { margin: 14px 6px 0; font-size: 14px; line-height: 1.5; color: var(--muted); text-align: center; }
+.bonus__calc { display: block; margin-top: 6px; font-size: 14px; color: rgba(255, 255, 255, .62); font-variant-numeric: tabular-nums; }
+.bonus__calc:empty { display: none; }

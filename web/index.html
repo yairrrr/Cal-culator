@@ -52,7 +52,7 @@
     <nav class="seg" role="tablist">
       <button type="button" role="tab" data-view="home" class="is-active">מסך בית</button>
       <button type="button" role="tab" data-view="history">היסטוריית מכירות</button>
-      <button type="button" role="tab" data-view="bonus">מחשבון הבונוס</button>
+      <button type="button" role="tab" data-view="bonus" hidden>מחשבון הבונוס</button>
     </nav>
 
     <div class="bar">
@@ -95,6 +95,7 @@
         <strong id="bonusPay" class="bonus__pay">—</strong>
         <div class="bonus__meter" aria-hidden="true"><span id="bonusBar"></span></div>
         <span id="bonusPct" class="bonus__pct">הזינו יעד שעתי כדי לחשב</span>
+        <span id="bonusCalc" class="bonus__calc"></span>
       </div>
 
       <div class="bonus__fields">

@@ -17,6 +17,7 @@
     marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט' },
   };
   const BONUS = 10;
+  const BONUS_ENABLED = false; // מחשבון הבונוס מוסתר עד לאימות הנוסחה
   const HOURLY_WAGE = 35.4; // שכר שעתי בסיסי, בסיס לחישוב התגמול
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
@@ -287,10 +288,13 @@
     $('#bonusSub').textContent = `הערכת התגמול ל${keyDate(state.month).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}`;
     $('#bonusWage').textContent = `₪${HOURLY_WAGE}`;
     $('#bonusRate').textContent = hours ? dec(points / hours) : '—';
-    $('#bonusPay').textContent = target ? `≈ ₪${dec(HOURLY_WAGE * points / target, 0)}` : '—';
     const pct = target && hours ? (points / hours / target) * 100 : null;
+    // התגמול מוצג רק כששני השדות מלאים: שעות × שכר שעתי × אחוז יעד
+    $('#bonusPay').textContent = pct !== null ? `≈ ₪${dec(hours * HOURLY_WAGE * pct / 100, 0)}` : '—';
     $('#bonusPct').textContent = pct !== null ? `${dec(pct)}% יעד`
-      : target ? 'הזינו שעות עבודה כדי לראות את אחוז היעד' : 'הזינו יעד שעתי כדי לחשב';
+      : !target && !hours ? 'הזינו יעד שעתי ושעות עבודה כדי לחשב'
+      : !target ? 'הזינו יעד שעתי כדי לחשב' : 'הזינו שעות עבודה כדי לחשב';
+    $('#bonusCalc').textContent = pct !== null ? `${dec(hours, 2)} שעות × ₪${HOURLY_WAGE} × ${dec(pct)}%` : '';
     $('#bonusBar').style.width = `${Math.min(pct || 0, 100)}%`;
     $('#bonus').classList.toggle('is-over', pct !== null && pct >= 100);
   }
@@ -485,6 +489,8 @@
   });
   document.querySelectorAll('[data-view]').forEach((b) =>
     b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
+  document.querySelector('[data-view="bonus"]').hidden = !BONUS_ENABLED;
+  document.querySelector('nav.seg').classList.toggle('seg--three', BONUS_ENABLED);
   ['#bonusTarget', '#bonusHours'].forEach((id) => $(id).addEventListener('input', saveBonus));
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
