@@ -495,3 +495,48 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .bonus__note { margin: 14px 6px 0; font-size: 14px; line-height: 1.5; color: var(--muted); text-align: center; }
 .bonus__calc { display: block; margin-top: 6px; font-size: 14px; color: rgba(255, 255, 255, .62); font-variant-numeric: tabular-nums; }
 .bonus__calc:empty { display: none; }
+
+/* ---------- ניהול משתמשים ---------- */
+.admin .stats { margin-top: 16px; }
+.stats--one { grid-template-columns: 1fr; }
+.users {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.user { padding: 12px 14px; }
+.user + .user { border-top: 1px solid var(--line); }
+.user__head { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.user__main { flex: 1; min-width: 0; }
+.user__name { display: block; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.user__meta { display: block; font-size: 14px; color: var(--muted); }
+.user__btn, .user__save, .user__cancel {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.user__btn, .user__cancel { border: 1px solid var(--line); background: #fff; }
+.user__save { background: var(--ink); color: #fff; }
+.user__save:disabled { opacity: .6; }
+.user__form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.user__input {
+  flex: 1 1 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  font-size: 17px;
+  direction: ltr;
+  text-align: right;
+}
+.user__input:focus { border-color: var(--ink); outline: 0; }
+.user__save, .user__cancel { flex: 1; }
+.user__err { flex: 1 1 100%; margin: 0; font-size: 14px; color: var(--danger); }

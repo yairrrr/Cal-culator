@@ -52,6 +52,8 @@
       const m = error.message || '';
       if (/already registered/i.test(m)) throw new Error('שם המשתמש כבר תפוס');
       if (/invalid login/i.test(m)) throw new Error('שם משתמש או סיסמה שגויים');
+      if (/not allowed/i.test(m)) throw new Error('אין הרשאה לפעולה הזו');
+      if (/user not found/i.test(m)) throw new Error('המשתמש לא נמצא');
       if (/password/i.test(m)) throw new Error('הסיסמה חייבת להכיל לפחות 6 תווים');
       if (/fetch|network/i.test(m)) throw new Error('אין חיבור לשרת, נסה שוב');
       throw new Error('שגיאה: ' + m);
@@ -90,6 +92,22 @@
         return row(data);
       },
       async remove(id) { check((await sb.from('sales').delete().eq('id', id)).error); },
+      // ניהול משתמשים: השרת בודק בכל קריאה שהמשתמש המחובר הוא אדמין
+      async isAdmin() {
+        const { data, error } = await sb.rpc('is_admin');
+        return !error && data === true;
+      },
+      async adminUsers() {
+        const { data, error } = await sb.rpc('admin_list_users');
+        check(error);
+        return data.map((u) => ({
+          id: u.id, name: u.username, monthSales: u.month_sales, monthPoints: u.month_points,
+          lastSale: u.last_sale_at ? new Date(u.last_sale_at).getTime() : null,
+        }));
+      },
+      async adminSetPassword(id, password) {
+        check((await sb.rpc('admin_set_password', { target: id, new_password: password })).error);
+      },
     };
   }
 
@@ -131,6 +149,7 @@
         return sale;
       },
       async remove(id) { set(key(), get(key(), []).filter((s) => s.id !== id)); },
+      async isAdmin() { return false; }, // אין ניהול משתמשים במצב מקומי
     };
   }
 
@@ -149,6 +168,7 @@
 
   const state = {
     user: null,
+    admin: false, // נקבע רק לפי תשובת השרת
     view: 'home',
     month: monthKey(new Date()),
     firstMonth: monthKey(new Date()),
@@ -261,11 +281,71 @@
     $('#home').hidden = state.view !== 'home';
     $('#history').hidden = state.view !== 'history';
     $('#bonus').hidden = state.view !== 'bonus';
-    document.querySelector('.stats').hidden = state.view === 'bonus';
+    $('#admin').hidden = state.view !== 'admin';
+    document.querySelector('[data-view="admin"]').hidden = !state.admin;
+    document.querySelector('nav.seg').classList.toggle('seg--three', BONUS_ENABLED || state.admin);
+    document.querySelector('.stats').hidden = state.view === 'bonus' || state.view === 'admin';
     document.querySelectorAll('[data-view]').forEach((b) =>
       b.classList.toggle('is-active', b.dataset.view === state.view));
     if (state.view === 'history') renderHistory();
     if (state.view === 'bonus') renderBonus(true);
+  }
+
+  // ---------- ניהול משתמשים (אדמין בלבד) ----------
+  async function loadAdmin() {
+    const box = $('#adminList');
+    try {
+      const users = await store.adminUsers();
+      if (!state.admin || state.view !== 'admin') return;
+      $('#adminTotal').textContent = fmt(users.length);
+      box.replaceChildren(...users.map(adminRow));
+    } catch (ex) {
+      box.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: ex.message }));
+    }
+  }
+
+  // שמות המשתמשים מגיעים מהמשתמשים עצמם, ולכן נכתבים רק כטקסט ולא כ-HTML
+  function adminRow(u) {
+    const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || '' });
+    const li = el('li', 'user');
+    const main = el('div', 'user__main');
+    main.append(el('strong', 'user__name', u.name || '(ללא שם)'));
+    main.append(el('span', 'user__meta', u.monthSales > 0
+      ? `${fmt(u.monthSales)} מכירות החודש · ${fmt(u.monthPoints)} נקודות` : 'אין מכירות החודש'));
+    const open = el('button', 'user__btn', 'עדכון סיסמה');
+    open.type = 'button';
+    const head = el('div', 'user__head');
+    head.append(main, open);
+
+    const form = el('form', 'user__form');
+    form.hidden = true;
+    const input = el('input', 'user__input');
+    Object.assign(input, { type: 'text', placeholder: 'סיסמה חדשה (6 תווים לפחות)', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
+    input.setAttribute('aria-label', `סיסמה חדשה עבור ${u.name}`);
+    const save = el('button', 'user__save', 'שמירה'), cancel = el('button', 'user__cancel', 'ביטול');
+    save.type = 'submit'; cancel.type = 'button';
+    const err = el('p', 'user__err'); err.hidden = true;
+    form.append(input, save, cancel, err);
+
+    const close = () => { form.hidden = true; open.hidden = false; input.value = ''; err.hidden = true; };
+    open.addEventListener('click', () => { form.hidden = false; open.hidden = true; input.focus(); });
+    cancel.addEventListener('click', close);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const password = input.value;
+      err.hidden = true;
+      if (password.length < 6) { err.textContent = 'הסיסמה חייבת להכיל לפחות 6 תווים'; err.hidden = false; return; }
+      save.disabled = true;
+      try {
+        await store.adminSetPassword(u.id, password);
+        close();
+        toast(`הסיסמה של ${u.name} עודכנה`);
+      } catch (ex) {
+        err.textContent = ex.message; err.hidden = false;
+      } finally { save.disabled = false; }
+    });
+    li.append(head, form);
+    return li;
   }
 
   // ---------- מחשבון הבונוס ----------
@@ -452,6 +532,7 @@
 
   function enter(user) {
     state.user = user;
+    state.admin = false;
     state.cache.clear();
     state.view = 'home';
     state.month = monthKey(new Date());
@@ -460,10 +541,19 @@
     $('#app').hidden = false;
     render();
     refresh(true);
+    // הלשונית מוצגת רק אחרי שהשרת אישר שהמשתמש המחובר הוא אדמין
+    store.isAdmin().then((ok) => {
+      if (state.user?.id !== user.id) return;
+      state.admin = ok;
+      render();
+    }).catch(() => {});
   }
 
   function showAuth() {
     state.user = null;
+    state.admin = false;
+    state.view = 'home';
+    $('#adminList').replaceChildren();
     $('#app').hidden = true;
     $('#auth').hidden = false;
     $('#localNote').hidden = !store.local;
@@ -488,9 +578,13 @@
     }
   });
   document.querySelectorAll('[data-view]').forEach((b) =>
-    b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
+    b.addEventListener('click', () => {
+      if (b.dataset.view === 'admin' && !state.admin) return;
+      state.view = b.dataset.view;
+      render();
+      if (state.view === 'admin') loadAdmin();
+    }));
   document.querySelector('[data-view="bonus"]').hidden = !BONUS_ENABLED;
-  document.querySelector('nav.seg').classList.toggle('seg--three', BONUS_ENABLED);
   ['#bonusTarget', '#bonusHours'].forEach((id) => $(id).addEventListener('input', saveBonus));
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));

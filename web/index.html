@@ -53,6 +53,7 @@
       <button type="button" role="tab" data-view="home" class="is-active">מסך בית</button>
       <button type="button" role="tab" data-view="history">היסטוריית מכירות</button>
       <button type="button" role="tab" data-view="bonus" hidden>מחשבון הבונוס</button>
+      <button type="button" role="tab" data-view="admin" hidden>ניהול משתמשים</button>
     </nav>
 
     <div class="bar">
@@ -79,6 +80,16 @@
 
     <section id="home" class="cards"></section>
     <section id="history" class="history" hidden></section>
+
+    <section id="admin" class="admin" hidden>
+      <div class="stats stats--one">
+        <div class="stat">
+          <span class="stat__label">משתמשים רשומים</span>
+          <strong id="adminTotal" class="stat__num">—</strong>
+        </div>
+      </div>
+      <ul id="adminList" class="users"></ul>
+    </section>
 
     <section id="bonus" class="bonus" hidden>
       <header class="bonus__head">
