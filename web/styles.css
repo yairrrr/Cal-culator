@@ -380,6 +380,20 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
 /* ---------- מחשבון הבונוס ---------- */
 .bonus { margin-top: 20px; }
+.bonus__head { display: flex; align-items: center; gap: 14px; margin: 4px 4px 18px; }
+.bonus__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #1c2a6b, #0f1535);
+  box-shadow: 0 10px 20px -12px rgba(15, 21, 53, .8);
+}
+.bonus__icon svg { width: 26px; height: 26px; fill: none; stroke: #f6d57a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bonus__title { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; }
+.bonus__sub { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
 .bonus__hero {
   position: relative;
   overflow: hidden;
@@ -431,9 +445,28 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   text-align: center;
 }
 .bfield:focus-within { border-color: var(--ink); }
-.bfield span { display: block; font-size: 15px; font-weight: 600; color: var(--muted); }
+.bfield { position: relative; cursor: text; }
+.bfield:has(input:placeholder-shown:not(:focus)) { border-style: dashed; border-color: #b9b2a7; }
+.bfield__name { display: block; font-size: 15px; font-weight: 600; color: var(--muted); }
+.bfield__hint {
+  position: absolute;
+  inset: 40px 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #4c6fff;
+  pointer-events: none;
+}
+.bfield__hint svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bfield input:not(:placeholder-shown) + .bfield__hint,
+.bfield input:focus + .bfield__hint { display: none; }
 .bfield input {
   width: 100%;
+  height: 44px;
   margin-top: 4px;
   padding: 0;
   border: 0;

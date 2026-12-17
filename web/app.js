@@ -260,6 +260,7 @@
     $('#home').hidden = state.view !== 'home';
     $('#history').hidden = state.view !== 'history';
     $('#bonus').hidden = state.view !== 'bonus';
+    document.querySelector('.stats').hidden = state.view === 'bonus';
     document.querySelectorAll('[data-view]').forEach((b) =>
       b.classList.toggle('is-active', b.dataset.view === state.view));
     if (state.view === 'history') renderHistory();
@@ -283,11 +284,12 @@
     const points = sum(salesOf(state.month));
     const target = num($('#bonusTarget').value), hours = num($('#bonusHours').value);
     $('#bonusPts').textContent = fmt(points);
+    $('#bonusSub').textContent = `הערכת התגמול ל${keyDate(state.month).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}`;
     $('#bonusWage').textContent = `₪${HOURLY_WAGE}`;
     $('#bonusRate').textContent = hours ? dec(points / hours) : '—';
     $('#bonusPay').textContent = target ? `≈ ₪${dec(HOURLY_WAGE * points / target, 0)}` : '—';
     const pct = target && hours ? (points / hours / target) * 100 : null;
-    $('#bonusPct').textContent = pct !== null ? `${dec(pct)}% מהיעד`
+    $('#bonusPct').textContent = pct !== null ? `${dec(pct)}% יעד`
       : target ? 'הזינו שעות עבודה כדי לראות את אחוז היעד' : 'הזינו יעד שעתי כדי לחשב';
     $('#bonusBar').style.width = `${Math.min(pct || 0, 100)}%`;
     $('#bonus').classList.toggle('is-over', pct !== null && pct >= 100);
