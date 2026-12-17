@@ -17,6 +17,7 @@
     marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט' },
   };
   const BONUS = 10;
+  const HOURLY_WAGE = 35.4; // שכר שעתי בסיסי, בסיס לחישוב התגמול
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
 
@@ -258,9 +259,46 @@
     renderMonths();
     $('#home').hidden = state.view !== 'home';
     $('#history').hidden = state.view !== 'history';
+    $('#bonus').hidden = state.view !== 'bonus';
     document.querySelectorAll('[data-view]').forEach((b) =>
       b.classList.toggle('is-active', b.dataset.view === state.view));
     if (state.view === 'history') renderHistory();
+    if (state.view === 'bonus') renderBonus(true);
+  }
+
+  // ---------- מחשבון הבונוס ----------
+  // אחוז יעד = (נקודות / שעות) / יעד שעתי. תגמול = שעות × שכר × אחוז יעד,
+  // והשעות מצטמצמות: תגמול = שכר × נקודות / יעד שעתי.
+  const bonusKey = () => `cc.bonus.${state.user?.id || 'anon'}`;
+  const bonusLoad = () => { try { return JSON.parse(localStorage.getItem(bonusKey())) || {}; } catch { return {}; } };
+  const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const dec = (n, d = 1) => n.toLocaleString('en-US', { maximumFractionDigits: d });
+
+  function renderBonus(fill) {
+    const saved = bonusLoad();
+    if (fill) {
+      $('#bonusTarget').value = saved.target || '';
+      $('#bonusHours').value = saved.hours?.[state.month] || '';
+    }
+    const points = sum(salesOf(state.month));
+    const target = num($('#bonusTarget').value), hours = num($('#bonusHours').value);
+    $('#bonusPts').textContent = fmt(points);
+    $('#bonusWage').textContent = `₪${HOURLY_WAGE}`;
+    $('#bonusRate').textContent = hours ? dec(points / hours) : '—';
+    $('#bonusPay').textContent = target ? `≈ ₪${dec(HOURLY_WAGE * points / target, 0)}` : '—';
+    const pct = target && hours ? (points / hours / target) * 100 : null;
+    $('#bonusPct').textContent = pct !== null ? `${dec(pct)}% מהיעד`
+      : target ? 'הזינו שעות עבודה כדי לראות את אחוז היעד' : 'הזינו יעד שעתי כדי לחשב';
+    $('#bonusBar').style.width = `${Math.min(pct || 0, 100)}%`;
+    $('#bonus').classList.toggle('is-over', pct !== null && pct >= 100);
+  }
+
+  function saveBonus() {
+    const saved = bonusLoad();
+    saved.target = $('#bonusTarget').value.trim();
+    saved.hours = { ...saved.hours, [state.month]: $('#bonusHours').value.trim() };
+    try { localStorage.setItem(bonusKey(), JSON.stringify(saved)); } catch { /* אחסון חסום */ }
+    renderBonus(false);
   }
 
   function buildCards() {
@@ -445,6 +483,7 @@
   });
   document.querySelectorAll('[data-view]').forEach((b) =>
     b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
+  ['#bonusTarget', '#bonusHours'].forEach((id) => $(id).addEventListener('input', saveBonus));
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
   $('#authForm').addEventListener('submit', submitAuth);

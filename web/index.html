@@ -52,6 +52,7 @@
     <nav class="seg" role="tablist">
       <button type="button" role="tab" data-view="home" class="is-active">מסך בית</button>
       <button type="button" role="tab" data-view="history">היסטוריית מכירות</button>
+      <button type="button" role="tab" data-view="bonus">מחשבון הבונוס</button>
     </nav>
 
     <div class="bar">
@@ -78,6 +79,36 @@
 
     <section id="home" class="cards"></section>
     <section id="history" class="history" hidden></section>
+
+    <section id="bonus" class="bonus" hidden>
+      <div class="bonus__hero" aria-live="polite">
+        <span class="bonus__label">התגמול הצפוי</span>
+        <strong id="bonusPay" class="bonus__pay">—</strong>
+        <div class="bonus__meter" aria-hidden="true"><span id="bonusBar"></span></div>
+        <span id="bonusPct" class="bonus__pct">הזינו יעד שעתי כדי לחשב</span>
+      </div>
+
+      <div class="bonus__fields">
+        <label class="bfield">
+          <span>יעד שעתי</span>
+          <input id="bonusTarget" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="bonusTargetUnit">
+          <small id="bonusTargetUnit">נקודות לשעה</small>
+        </label>
+        <label class="bfield">
+          <span>שעות עבודה</span>
+          <input id="bonusHours" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="bonusHoursUnit">
+          <small id="bonusHoursUnit">בחודש שנבחר</small>
+        </label>
+      </div>
+
+      <dl class="bonus__rows">
+        <div><dt>נקודות החודש</dt><dd id="bonusPts">0</dd></div>
+        <div><dt>נקודות לשעה</dt><dd id="bonusRate">—</dd></div>
+        <div><dt>שכר שעתי בסיסי</dt><dd id="bonusWage"></dd></div>
+      </dl>
+
+      <p class="bonus__note">≈ הערכה בלבד. הסכום הסופי תלוי גם במשוב המנהלת, ולכן עשוי להיות שונה.</p>
+    </section>
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
