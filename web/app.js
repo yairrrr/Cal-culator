@@ -173,6 +173,8 @@
     month: monthKey(new Date()),
     firstMonth: monthKey(new Date()),
     cache: new Map(), // monthKey -> מכירות, מהחדשה לישנה
+    removed: new Set(), // מזהי מכירות שנמחקו כאן, כדי שרענון באמצע לא יחזיר אותן
+    confirm: null,      // מזהה המכירה שמחכה לאישור מחיקה
   };
   const salesOf = (key) => {
     if (!state.cache.has(key)) state.cache.set(key, []);
@@ -182,7 +184,13 @@
   async function loadMonth(key, force) {
     if (!force && state.cache.has(key)) return;
     const from = keyDate(key), to = new Date(from.getFullYear(), from.getMonth() + 1, 1);
-    state.cache.set(key, await store.list(from.toISOString(), to.toISOString()));
+    const asked = performance.now();
+    const list = await store.list(from.toISOString(), to.toISOString());
+    // הרענון לא דורס פעולות שהתרחשו בזמן שהוא היה בדרך: מכירות שממתינות לשמירה
+    // או שנשמרו אחרי שהבקשה יצאה נשארות, ומכירות שנמחקו כאן לא חוזרות.
+    const ids = new Set(list.map((s) => s.id));
+    const mine = (state.cache.get(key) || []).filter((s) => s.pending || (s.savedAt >= asked && !ids.has(s.id)));
+    state.cache.set(key, [...mine, ...list.filter((s) => !state.removed.has(s.id))]);
   }
 
   async function refresh(force) {
@@ -214,6 +222,7 @@
     sel.value = state.month;
   }
 
+  let confirmTimer;
   function renderHistory() {
     const box = $('#history');
     box.textContent = '';
@@ -256,11 +265,17 @@
         }
         const del = li.querySelector('.sale__del');
         del.disabled = !!s.pending;
-        del.addEventListener('click', () => {
-          if (del.classList.contains('is-confirm')) return removeSale(s);
+        if (state.confirm === s.id) {
           del.classList.add('is-confirm');
           del.textContent = 'למחוק?';
-          setTimeout(renderHistory, 3000);
+        }
+        del.addEventListener('click', () => {
+          clearTimeout(confirmTimer);
+          if (state.confirm === s.id) { state.confirm = null; return removeSale(s); }
+          // מצב האישור שמור לפי מכירה, כך שציור מחדש של הרשימה לא מבטל אותו
+          state.confirm = s.id;
+          confirmTimer = setTimeout(() => { state.confirm = null; if (state.view === 'history') renderHistory(); }, 3000);
+          renderHistory();
         });
         day.querySelector('ul').append(li);
       }
@@ -474,7 +489,11 @@
     cardEl.classList.remove('added'); void cardEl.offsetWidth; cardEl.classList.add('added');
     render();
     try {
-      Object.assign(sale, await store.add(type, points, extras), { pending: false });
+      Object.assign(sale, await store.add(type, points, extras), { pending: false, savedAt: performance.now() });
+      // אם רענון הספיק להביא את אותה מכירה מהשרת, משאירים רק עותק אחד
+      const list = salesOf(now), twin = list.findIndex((s) => s !== sale && s.id === sale.id);
+      if (twin >= 0) list.splice(twin, 1);
+      if (!list.includes(sale)) list.unshift(sale);
       render();
       toast(`נוסף ${card.label} · ${points} נקודות`, { label: 'ביטול', run: () => removeSale(sale) });
     } catch (e) {
@@ -493,12 +512,16 @@
     const list = salesOf(monthKey(new Date(sale.at)));
     const i = drop(sale);
     if (i < 0) return;
+    state.removed.add(sale.id);
     render();
     try {
       await store.remove(sale.id);
       toast('המכירה נמחקה');
     } catch (e) {
-      list.splice(i, 0, sale); render(); toast(e.message);
+      state.removed.delete(sale.id);
+      const now = salesOf(monthKey(new Date(sale.at)));
+      if (!now.includes(sale)) now.splice(Math.min(i, now.length), 0, sale);
+      render(); toast(e.message);
     }
   }
 
@@ -534,6 +557,8 @@
     state.user = user;
     state.admin = false;
     state.cache.clear();
+    state.removed.clear();
+    state.confirm = null;
     state.view = 'home';
     state.month = monthKey(new Date());
     $('#userName').textContent = user.name;
