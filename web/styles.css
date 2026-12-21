@@ -451,6 +451,7 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
 }
 .bfield:focus-within { border-color: var(--ink); }
 .bfield { position: relative; cursor: text; }
+.bfield--wide { grid-column: 1 / -1; }
 .bfield:has(input:placeholder-shown:not(:focus)) { border-style: dashed; border-color: #b9b2a7; }
 .bfield__name { display: block; font-size: 15px; font-weight: 600; color: var(--muted); }
 .bfield__hint {
