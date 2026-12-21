@@ -771,6 +771,13 @@
     }));
   document.querySelector('[data-view="bonus"]').hidden = !BONUS_ENABLED;
   ['#bonusTarget', '#bonusQuality', '#bonusHours'].forEach((id) => $(id).addEventListener('input', saveBonus));
+  // מספרים נכתבים משמאל לימין; בכל נגיעה בשדה הסמן קופץ לסוף המספר, כדי שמחיקה תעבוד מיד
+  ['#bonusTarget', '#bonusQuality', '#bonusHours'].forEach((id) => {
+    const input = $(id), toEnd = () => input.setSelectionRange(input.value.length, input.value.length);
+    input.dir = 'ltr';
+    input.addEventListener('focus', () => setTimeout(toEnd));
+    input.addEventListener('click', toEnd);
+  });
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
   $('#authForm').addEventListener('submit', submitAuth);
