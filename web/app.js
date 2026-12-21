@@ -18,7 +18,7 @@
   };
   const BONUS = 10;
   const BONUS_ENABLED = true; // false מסתיר את לשונית מחשבון הבונוס
-  const MIN_WAGE = 35.4; // שכר המינימום לשעה מ-1.4.2026 (182 שעות בחודש); המשתמש יכול לשנות
+  const MIN_WAGE = 35.4; // שכר המינימום לשעה מ-1.4.2026 (182 שעות בחודש); מתעדכן כל אפריל
   const BONUS_WAGE = 35.69; // הסכום הקבוע בנוסחת הבונוס
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
@@ -480,7 +480,6 @@
       $('#bonusTarget').value = saved.target || '';
       $('#bonusQuality').value = saved.quality || '';
       $('#bonusHours').value = saved.hours?.[state.month] || '';
-      $('#bonusHourly').value = saved.hourly || MIN_WAGE.toFixed(2);
     }
     const points = sum(salesOf(state.month));
     const target = num($('#bonusTarget').value), base = BONUS_WAGE;
@@ -495,7 +494,7 @@
       : quality === null ? 'ציון איכות: מספר שלם בין 6 ל-10' : '';
     const point = problem ? null : base * quality / target;
     // שכר הבסיס = שעות עבודה × שכר שעתי. מתווסף לבונוס רק כשהוזנו שעות.
-    const hours = num($('#bonusHours').value), hourly = num($('#bonusHourly').value);
+    const hours = num($('#bonusHours').value), hourly = MIN_WAGE;
     const bonus = point === null ? null : points * point, wage = hours * hourly;
     $('#bonusLabel').textContent = wage ? 'השכר הצפוי כולל בונוס' : 'התגמול הצפוי';
     $('#bonusPay').textContent = bonus === null ? '—' : `≈ ₪${dec(bonus + wage, 0)}`;
@@ -513,7 +512,6 @@
     saved.target = $('#bonusTarget').value.trim();
     saved.quality = $('#bonusQuality').value.trim();
     saved.hours = { ...saved.hours, [state.month]: $('#bonusHours').value.trim() };
-    saved.hourly = $('#bonusHourly').value.trim();
     try { localStorage.setItem(bonusKey(), JSON.stringify(saved)); } catch { /* אחסון חסום */ }
     renderBonus(false);
   }
@@ -772,7 +770,7 @@
       if (state.view === 'admin') loadAdmin();
     }));
   document.querySelector('[data-view="bonus"]').hidden = !BONUS_ENABLED;
-  ['#bonusTarget', '#bonusQuality', '#bonusHours', '#bonusHourly'].forEach((id) => $(id).addEventListener('input', saveBonus));
+  ['#bonusTarget', '#bonusQuality', '#bonusHours'].forEach((id) => $(id).addEventListener('input', saveBonus));
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
   $('#authForm').addEventListener('submit', submitAuth);
