@@ -207,6 +207,19 @@
     </div>
   </div>
 
+  <!-- אישור יציאה מהחשבון -->
+  <div id="logoutDialog" class="veil" role="dialog" aria-modal="true" aria-labelledby="logoutTitle" hidden>
+    <div class="dialog">
+      <div class="dialog__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg></div>
+      <h2 id="logoutTitle">לצאת מהחשבון?</h2>
+      <p>הנתונים שלך שמורים, ואפשר להתחבר שוב בכל רגע.</p>
+      <div class="dialog__actions">
+        <button id="logoutCancel" class="btn btn--ghost" type="button">ביטול</button>
+        <button id="logoutOk" class="btn" type="button">יציאה</button>
+      </div>
+    </div>
+  </div>
+
   <!-- בחירת חודש: גיליון שנפתח מלמטה -->
   <div id="monthSheet" class="veil veil--sheet" role="dialog" aria-modal="true" aria-labelledby="monthSheetTitle" hidden>
     <div class="sheet">
