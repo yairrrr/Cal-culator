@@ -52,6 +52,7 @@
       const m = error.message || '';
       if (/already registered/i.test(m)) throw new Error('שם המשתמש כבר תפוס');
       if (/invalid login/i.test(m)) throw new Error('שם משתמש או סיסמה שגויים');
+      if (/different from the old/i.test(m)) throw new Error('הסיסמה החדשה זהה לנוכחית');
       if (/not allowed/i.test(m)) throw new Error('אין הרשאה לפעולה הזו');
       if (/user not found/i.test(m)) throw new Error('המשתמש לא נמצא');
       if (/password/i.test(m)) throw new Error('הסיסמה חייבת להכיל לפחות 6 תווים');
@@ -92,6 +93,25 @@
         return row(data);
       },
       async remove(id) { check((await sb.from('sales').delete().eq('id', id)).error); },
+      // קוד שחזור: נוצר בשרת בקריאה הראשונה. null כשאין קוד לחשבון (אדמין).
+      async recovery() {
+        const { data, error } = await sb.rpc('my_recovery_code');
+        if (error || !data?.length) return null;
+        return { code: data[0].code, seen: data[0].seen };
+      },
+      async recoverySeen() { await sb.rpc('mark_recovery_code_seen'); },
+      async resetWithCode(name, code, password) {
+        const { data, error } = await sb.rpc('reset_password_with_code', { p_email: toEmail(name), p_code: code, p_new_password: password });
+        check(error);
+        if (data === 'locked') throw new Error('האיפוס נחסם אחרי יותר מדי ניסיונות. פנו למנהל כדי לשחרר את החסימה.');
+        if (data !== 'ok') throw new Error('שם המשתמש או קוד השחזור שגויים');
+      },
+      async changePassword(current, next) {
+        const email = (await sb.auth.getSession()).data.session?.user?.email;
+        const probe = await sb.auth.signInWithPassword({ email, password: current });
+        if (probe.error) throw new Error(/invalid login/i.test(probe.error.message || '') ? 'הסיסמה הנוכחית שגויה' : 'אין חיבור לשרת, נסה שוב');
+        check((await sb.auth.updateUser({ password: next })).error);
+      },
       // ניהול משתמשים: השרת בודק בכל קריאה שהמשתמש המחובר הוא אדמין
       async isAdmin() {
         const { data, error } = await sb.rpc('is_admin');
@@ -103,7 +123,11 @@
         return data.map((u) => ({
           id: u.id, name: u.username, monthSales: u.month_sales, monthPoints: u.month_points,
           lastSale: u.last_sale_at ? new Date(u.last_sale_at).getTime() : null,
+          locked: u.locked === true,
         }));
+      },
+      async adminUnlock(id) {
+        check((await sb.rpc('admin_unlock_recovery', { target: id })).error);
       },
       async adminSetPassword(id, password) {
         check((await sb.rpc('admin_set_password', { target: id, new_password: password })).error);
@@ -150,6 +174,15 @@
       },
       async remove(id) { set(key(), get(key(), []).filter((s) => s.id !== id)); },
       async isAdmin() { return false; }, // אין ניהול משתמשים במצב מקומי
+      async recovery() { return null; }, // אין קוד שחזור במצב מקומי
+      async recoverySeen() {},
+      async resetWithCode() { throw new Error('איפוס בקוד לא זמין במצב מקומי'); },
+      async changePassword(current, next) {
+        const users = get('cc.users', {}), u = users[user.id];
+        if (!u || u.hash !== await hash(user.id + ':' + current)) throw new Error('הסיסמה הנוכחית שגויה');
+        u.hash = await hash(user.id + ':' + next);
+        set('cc.users', users);
+      },
     };
   }
 
@@ -169,6 +202,7 @@
   const state = {
     user: null,
     admin: false, // נקבע רק לפי תשובת השרת
+    recovery: null, // { code, seen } או null כשאין קוד לחשבון
     view: 'home',
     month: monthKey(new Date()),
     firstMonth: monthKey(new Date()),
@@ -297,13 +331,52 @@
     $('#history').hidden = state.view !== 'history';
     $('#bonus').hidden = state.view !== 'bonus';
     $('#admin').hidden = state.view !== 'admin';
+    $('#account').hidden = state.view !== 'account';
+    $('#codePanel').hidden = !state.recovery;
+    $('#accountCode').textContent = $('#dialogCode').textContent = state.recovery ? showCode(state.recovery.code) : '';
     document.querySelector('[data-view="admin"]').hidden = !state.admin;
-    document.querySelector('nav.seg').classList.toggle('seg--three', BONUS_ENABLED || state.admin);
-    document.querySelector('.stats').hidden = state.view === 'bonus' || state.view === 'admin';
+    document.querySelector('.stats').hidden = ['bonus', 'admin', 'account'].includes(state.view);
     document.querySelectorAll('[data-view]').forEach((b) =>
       b.classList.toggle('is-active', b.dataset.view === state.view));
     if (state.view === 'history') renderHistory();
     if (state.view === 'bonus') renderBonus(true);
+  }
+
+  // ---------- התחברות: קוד שחזור ועדכון סיסמה ----------
+  const showCode = (code) => `${code.slice(0, 3)} ${code.slice(3)}`;
+
+  async function copyCode(btn) {
+    const code = state.recovery?.code;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      // דפדפנים שחוסמים את הלוח: העתקה דרך שדה זמני
+      const t = Object.assign(document.createElement('textarea'), { value: code });
+      t.style.cssText = 'position:fixed;opacity:0';
+      document.body.append(t); t.select();
+      document.execCommand('copy'); t.remove();
+    }
+    const label = btn.querySelector('span');
+    label.textContent = 'הועתק';
+    setTimeout(() => { label.textContent = 'העתקה'; }, 1800);
+  }
+
+  async function submitPassword(e) {
+    e.preventDefault();
+    const current = $('#currentPassword').value, next = $('#newPassword').value;
+    const err = $('#passwordError'), btn = $('#passwordSubmit');
+    err.hidden = true;
+    try {
+      if (next.length < 6) throw new Error('הסיסמה חייבת להכיל לפחות 6 תווים');
+      if (next === current) throw new Error('הסיסמה החדשה זהה לנוכחית');
+      btn.disabled = true;
+      await store.changePassword(current, next);
+      $('#passwordForm').reset();
+      toast('הסיסמה עודכנה');
+    } catch (ex) {
+      err.textContent = ex.message; err.hidden = false;
+    } finally { btn.disabled = false; }
   }
 
   // ---------- ניהול משתמשים (אדמין בלבד) ----------
@@ -360,6 +433,21 @@
       } finally { save.disabled = false; }
     });
     li.append(head, form);
+    if (u.locked) {
+      const lock = el('div', 'user__lock');
+      const free = el('button', 'user__free', 'שחרור חסימה');
+      free.type = 'button';
+      lock.append(el('span', '', 'חסום: יותר מדי ניסיונות איפוס שגויים'), free);
+      free.addEventListener('click', async () => {
+        free.disabled = true;
+        try {
+          await store.adminUnlock(u.id);
+          lock.remove();
+          toast(`החסימה של ${u.name} שוחררה`);
+        } catch (ex) { free.disabled = false; toast(ex.message); }
+      });
+      li.append(lock);
+    }
     return li;
   }
 
@@ -554,8 +642,15 @@
     authMode = mode;
     document.querySelectorAll('[data-auth]').forEach((b) =>
       b.classList.toggle('is-active', b.dataset.auth === mode));
-    $('#authSubmit').textContent = mode === 'login' ? 'כניסה' : 'יצירת חשבון';
+    const reset = mode === 'reset';
+    $('#authSubmit').textContent = reset ? 'איפוס סיסמה' : mode === 'login' ? 'כניסה' : 'יצירת חשבון';
     $('#password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    $('#authTabs').hidden = reset;
+    $('#resetCodeField').hidden = !reset;
+    $('#passwordLabel').textContent = reset ? 'סיסמה חדשה' : 'סיסמה';
+    $('#authSub').textContent = reset ? 'איפוס סיסמה' : 'סופרים כרטיסים, צוברים נקודות';
+    $('#forgotLink').textContent = reset ? 'חזרה לכניסה' : 'שכחתי סיסמה';
+    $('#forgotLink').hidden = store.local;
     $('#authError').hidden = true;
   }
 
@@ -568,7 +663,17 @@
       if (!/^[\p{L}\p{N} ._-]{2,16}$/u.test(name.trim())) throw new Error('שם משתמש: 2 עד 16 אותיות או ספרות');
       if (password.length < 6) throw new Error('הסיסמה חייבת להכיל לפחות 6 תווים');
       btn.disabled = true;
-      enter(await (authMode === 'login' ? store.signIn(name, password) : store.signUp(name, password)));
+      if (authMode === 'reset') {
+        const code = $('#resetCode').value.replace(/\D/g, '');
+        if (code.length !== 6) throw new Error('קוד השחזור הוא 6 ספרות');
+        await store.resetWithCode(name, code, password);
+        enter(await store.signIn(name, password));
+        toast('הסיסמה אופסה');
+        $('#resetCode').value = '';
+        setAuthMode('login');
+      } else {
+        enter(await (authMode === 'login' ? store.signIn(name, password) : store.signUp(name, password)));
+      }
       $('#password').value = '';
     } catch (ex) {
       err.textContent = ex.message; err.hidden = false;
@@ -578,6 +683,7 @@
   function enter(user) {
     state.user = user;
     state.admin = false;
+    state.recovery = null;
     state.cache.clear();
     state.removed.clear();
     state.confirm = null;
@@ -588,6 +694,13 @@
     $('#app').hidden = false;
     render();
     refresh(true);
+    // קוד השחזור: מי שעוד לא ראה אותו מקבל חלון שחייבים לאשר
+    store.recovery().then((r) => {
+      if (state.user?.id !== user.id) return;
+      state.recovery = r;
+      render();
+      if (r && !r.seen) $('#codeDialog').hidden = false;
+    }).catch(() => {});
     // הלשונית מוצגת רק אחרי שהשרת אישר שהמשתמש המחובר הוא אדמין
     store.isAdmin().then((ok) => {
       if (state.user?.id !== user.id) return;
@@ -599,7 +712,10 @@
   function showAuth() {
     state.user = null;
     state.admin = false;
+    state.recovery = null;
     state.view = 'home';
+    $('#codeDialog').hidden = true;
+    $('#passwordForm').reset();
     $('#adminList').replaceChildren();
     $('#app').hidden = true;
     $('#auth').hidden = false;
@@ -636,6 +752,21 @@
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
   $('#authForm').addEventListener('submit', submitAuth);
+  $('#forgotLink').addEventListener('click', () => setAuthMode(authMode === 'reset' ? 'login' : 'reset'));
+  $('#passwordForm').addEventListener('submit', submitPassword);
+  document.querySelectorAll('.eye').forEach((b) => b.addEventListener('click', () => {
+    const input = b.parentElement.querySelector('input');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(show));
+    b.setAttribute('aria-label', show ? 'הסתרת הסיסמה' : 'הצגת הסיסמה');
+  }));
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyCode(b)));
+  $('#codeDialogOk').addEventListener('click', () => {
+    $('#codeDialog').hidden = true;
+    if (state.recovery) state.recovery.seen = true;
+    store.recoverySeen().catch(() => {});
+  });
   $('#month').addEventListener('change', async (e) => {
     state.month = e.target.value;
     try { await loadMonth(state.month); } catch (ex) { toast(ex.message); }
