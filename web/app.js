@@ -243,15 +243,26 @@
   }
 
   function renderMonths() {
-    const sel = $('#month'), now = new Date();
+    const now = new Date(), list = $('#monthList');
     const stop = state.firstMonth < state.month ? state.firstMonth : state.month;
-    const label = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
-    sel.textContent = '';
+    const name = new Intl.DateTimeFormat('he-IL', { month: 'long' });
+    list.textContent = '';
     for (let d = new Date(now.getFullYear(), now.getMonth(), 1); monthKey(d) >= stop; d.setMonth(d.getMonth() - 1)) {
-      sel.add(new Option(label.format(d), monthKey(d)));
+      const key = monthKey(d), li = document.createElement('li'), btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sheet__item' + (key === state.month ? ' is-current' : '');
+      btn.dataset.month = key;
+      const text = document.createElement('span'), year = document.createElement('small');
+      text.textContent = name.format(d);
+      year.textContent = key === monthKey(now) ? 'החודש הנוכחי' : String(d.getFullYear());
+      btn.append(text, year);
+      li.append(btn);
+      list.append(li);
+      if (key === state.month) $('#month').textContent = `${name.format(d)} ${d.getFullYear()}`;
     }
-    sel.value = state.month;
   }
+
+  function closeMonths() { $('#monthSheet').hidden = true; }
 
   let confirmTimer;
   function renderHistory() {
@@ -329,6 +340,7 @@
     $('#bonus').hidden = state.view !== 'bonus';
     $('#admin').hidden = state.view !== 'admin';
     $('#account').hidden = state.view !== 'account';
+    $('#month').hidden = ['account', 'admin'].includes(state.view); // אין משמעות לחודש במסכים האלה
     $('#codePanel').hidden = !state.recovery;
     $('#accountCode').textContent = $('#dialogCode').textContent = state.recovery ? showCode(state.recovery.code) : '';
     document.querySelector('[data-view="admin"]').hidden = !state.admin;
@@ -720,6 +732,7 @@
     state.recovery = null;
     state.view = 'home';
     $('#codeDialog').hidden = true;
+    closeMonths();
     $('#passwordForm').reset();
     $('#adminList').replaceChildren();
     $('#app').hidden = true;
@@ -780,8 +793,16 @@
     if (state.recovery) state.recovery.seen = true;
     store.recoverySeen().catch(() => {});
   });
-  $('#month').addEventListener('change', async (e) => {
-    state.month = e.target.value;
+  $('#month').addEventListener('click', () => {
+    $('#monthSheet').hidden = false;
+    $('#monthList .is-current')?.scrollIntoView({ block: 'center' });
+  });
+  $('#monthSheet').addEventListener('click', async (e) => {
+    const btn = e.target.closest('.sheet__item');
+    if (!btn) { if (!e.target.closest('.sheet')) closeMonths(); return; }
+    closeMonths();
+    if (btn.dataset.month === state.month) return;
+    state.month = btn.dataset.month;
     try { await loadMonth(state.month); } catch (ex) { toast(ex.message); }
     render();
   });

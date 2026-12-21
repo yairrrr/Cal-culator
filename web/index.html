@@ -80,7 +80,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="sr">יציאה</span>
       </button>
-      <select id="month" class="pill pill--month" aria-label="בחירת חודש"></select>
+      <button id="month" class="pill pill--month" type="button" aria-haspopup="dialog" aria-label="בחירת חודש"></button>
     </div>
 
     <section class="stats" aria-live="polite">
@@ -211,6 +211,15 @@
       </div>
       <p>העתיקו ושמרו אותו במקום בטוח. אפשר לראות אותו שוב בלשונית "התחברות".</p>
       <button id="codeDialogOk" class="btn" type="button">שמרתי, המשך</button>
+    </div>
+  </div>
+
+  <!-- בחירת חודש: גיליון שנפתח מלמטה -->
+  <div id="monthSheet" class="veil veil--sheet" role="dialog" aria-modal="true" aria-labelledby="monthSheetTitle" hidden>
+    <div class="sheet">
+      <span class="sheet__grip" aria-hidden="true"></span>
+      <h2 id="monthSheetTitle">בחירת חודש</h2>
+      <ul id="monthList" class="sheet__list"></ul>
     </div>
   </div>
 
