@@ -18,7 +18,7 @@
   };
   const BONUS = 10;
   const BONUS_ENABLED = true; // false מסתיר את לשונית מחשבון הבונוס
-  const BONUS_WAGE = 35.69; // השכר השעתי הקבוע בנוסחת הבונוס
+  const BONUS_WAGE = 35.69; // הסכום הקבוע בנוסחת הבונוס (לא השכר השעתי)
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
 
@@ -460,8 +460,7 @@
   }
 
   // ---------- מחשבון הבונוס ----------
-  // אחוז יעד = (נקודות / שעות) / יעד שעתי. תגמול = שעות × שכר × אחוז יעד,
-  // והשעות מצטמצמות: תגמול = שכר × נקודות / יעד שעתי.
+  // תגמול = סכום קבוע × (שעות עבודה − שעות תקנון) × אחוז יעד × מקדם איכות
   const bonusKey = () => `cc.bonus.${state.user?.id || 'anon'}`;
   const bonusLoad = () => { try { return JSON.parse(localStorage.getItem(bonusKey())) || {}; } catch { return {}; } };
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -478,7 +477,7 @@
   function renderBonus(fill) {
     const saved = bonusLoad();
     if (fill) {
-      $('#bonusTarget').value = saved.target || '';
+      $('#bonusTarget').value = saved.goal?.[state.month] || '';
       $('#bonusHours').value = saved.hours?.[state.month] || '';
       $('#bonusNorm').value = saved.norm?.[state.month] || '0';
       $('#bonusQuality').value = saved.quality || '';
@@ -490,17 +489,17 @@
     $('#bonusSub').textContent = `הערכת התגמול ל${keyDate(state.month).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}`;
     $('#bonusWage').textContent = `₪${BONUS_WAGE}`;
     $('#bonusRate').textContent = hours ? dec(points / hours) : '—';
-    $('#bonusGoal').textContent = target && hours ? fmt(Math.round(hours * target)) : '—';
+    $('#bonusGoal').textContent = target ? fmt(Math.round(target)) : '—';
     $('#bonusQualityK').textContent = quality === null ? '—' : dec(quality, 2);
 
     // בונוס = שכר × (שעות עבודה − שעות תקנון) × אחוז יעד × מקדם (לפי ציון האיכות)
-    // אחוז יעד = נקודות החודש ÷ (שעות עבודה × יעד שעתי)
-    const problem = !target && !hours ? 'הזינו יעד שעתי ושעות עבודה כדי לחשב'
-      : !target ? 'הזינו יעד שעתי כדי לחשב'
+    // אחוז יעד = נקודות החודש ÷ היעד החודשי, שהוא מספר קבוע שהמנהלת קובעת
+    const problem = !target && !hours ? 'הזינו יעד חודשי ושעות עבודה כדי לחשב'
+      : !target ? 'הזינו יעד חודשי כדי לחשב'
       : !hours ? 'הזינו שעות עבודה כדי לחשב'
       : norm > hours ? 'שעות התקנון גדולות משעות העבודה'
       : quality === null ? 'ציון איכות: מספר שלם בין 6 ל-10' : '';
-    const pct = problem ? null : (points / (hours * target)) * 100;
+    const pct = problem ? null : (points / target) * 100;
     const net = hours - norm;
     $('#bonusPay').textContent = pct === null ? '—' : `≈ ₪${dec(BONUS_WAGE * net * pct / 100 * quality, 0)}`;
     $('#bonusPct').textContent = pct === null ? problem : `${dec(pct)}% יעד`;
@@ -512,7 +511,7 @@
 
   function saveBonus() {
     const saved = bonusLoad();
-    saved.target = $('#bonusTarget').value.trim();
+    saved.goal = { ...saved.goal, [state.month]: $('#bonusTarget').value.trim() };
     saved.hours = { ...saved.hours, [state.month]: $('#bonusHours').value.trim() };
     saved.norm = { ...saved.norm, [state.month]: $('#bonusNorm').value.trim() };
     saved.quality = $('#bonusQuality').value.trim();
