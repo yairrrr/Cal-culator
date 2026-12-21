@@ -53,6 +53,11 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   transition: background .2s, color .2s;
 }
 .seg--three button { font-size: 15px; }
+/* סרגל הלשוניות: לשוניות טקסט מתחלקות ברוחב, לשוניות אייקון צרות */
+nav.seg { display: flex; gap: 2px; }
+nav.seg button { flex: 1 1 0; min-width: 0; font-size: 15px; }
+nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding: 0; }
+.seg__icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .seg button.is-active { background: var(--ink); color: #fff; }
 
 /* ---------- סרגל עליון ---------- */
@@ -540,3 +545,83 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .user__input:focus { border-color: var(--ink); outline: 0; }
 .user__save, .user__cancel { flex: 1; }
 .user__err { flex: 1 1 100%; margin: 0; font-size: 14px; color: var(--danger); }
+
+/* ---------- התחברות: קוד שחזור ועדכון סיסמה ---------- */
+.account { margin-top: 20px; display: grid; gap: 14px; }
+.panel { padding: 20px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.panel h2 { margin: 0 0 4px; font-size: 19px; font-weight: 800; }
+.panel p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.panel .field { display: block; margin-top: 12px; }
+.panel .btn { width: 100%; margin-top: 16px; }
+.panel .auth__error { margin-top: 12px; color: var(--danger); font-size: 15px; }
+.code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  color: #fff;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(242, 191, 44, .28), transparent 60%),
+    linear-gradient(150deg, #1c2a6b, #0f1535 62%);
+}
+.code strong { font-size: 32px; font-weight: 800; letter-spacing: .14em; direction: ltr; color: #f6d57a; font-variant-numeric: tabular-nums; }
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+}
+.copy svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 21, 53, .55);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.dialog {
+  width: 100%;
+  max-width: 400px;
+  padding: 26px 22px 22px;
+  border-radius: 26px;
+  background: var(--surface);
+  text-align: center;
+  box-shadow: 0 30px 60px -20px rgba(15, 21, 53, .6);
+}
+.dialog__icon { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 18px; background: linear-gradient(150deg, #1c2a6b, #0f1535); }
+.dialog__icon svg { width: 28px; height: 28px; fill: none; stroke: #f6d57a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dialog h2 { margin: 0; font-size: 24px; font-weight: 800; }
+.dialog p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
+.dialog .code { margin: 18px 0 6px; }
+.dialog .btn { width: 100%; margin-top: 18px; }
+.link { display: block; margin: 16px auto 0; min-height: 44px; padding: 0 12px; color: #3f5bd9; font-weight: 600; font-size: 16px; }
+.field small { display: block; margin: 6px 6px 0; font-size: 13px; color: var(--muted); }
+.field__code { direction: ltr; text-align: right; letter-spacing: .1em; }
+
+/* ---------- כפתור עין בשדות סיסמה ---------- */
+.pw { position: relative; }
+.pw input { padding-inline-end: 54px; }
+.eye { position: absolute; inset-block: 0; inset-inline-end: 4px; width: 48px; display: grid; place-items: center; color: var(--muted); }
+.eye svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.eye[aria-pressed="true"] { color: var(--ink); }
+.eye[aria-pressed="true"] .eye__off { display: none; }
+
+/* ---------- משתמש חסום במסך הניהול ---------- */
+.user__lock { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 12px; border-radius: 12px; background: #fdecea; color: #8f1d14; font-size: 14px; font-weight: 600; }
+.user__lock span { flex: 1; }
+.user__free { flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #8f1d14; color: #fff; font-weight: 700; font-size: 14px; }
+.user__free:disabled { opacity: .6; }

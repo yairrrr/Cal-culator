@@ -23,9 +23,9 @@
   <main id="auth" class="auth" hidden>
     <div class="auth__logo" aria-hidden="true"><i></i><i></i><i></i></div>
     <h1 class="auth__title">Cal-culator</h1>
-    <p class="auth__sub">סופרים כרטיסים, צוברים נקודות</p>
+    <p id="authSub" class="auth__sub">סופרים כרטיסים, צוברים נקודות</p>
 
-    <div class="seg" role="tablist">
+    <div id="authTabs" class="seg" role="tablist">
       <button type="button" role="tab" data-auth="login" class="is-active">כניסה</button>
       <button type="button" role="tab" data-auth="signup">הרשמה</button>
     </div>
@@ -36,14 +36,25 @@
         <input id="username" name="username" type="text" autocomplete="username"
                autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>
       </label>
+      <label id="resetCodeField" class="field" hidden>
+        <span>קוד שחזור</span>
+        <input id="resetCode" class="field__code" type="text" inputmode="numeric" autocomplete="off" maxlength="7">
+        <small>הקוד בן 6 הספרות שקיבלת באפליקציה.</small>
+      </label>
       <label class="field">
-        <span>סיסמה</span>
-        <input id="password" name="password" type="password" autocomplete="current-password"
-               minlength="6" required>
+        <span id="passwordLabel">סיסמה</span>
+        <div class="pw">
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 minlength="6" required>
+          <button class="eye" type="button" aria-label="הצגת הסיסמה" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="eye__off" d="M4 4l16 16"/></svg>
+          </button>
+        </div>
       </label>
       <p id="authError" class="auth__error" role="alert" hidden></p>
       <button id="authSubmit" class="btn" type="submit">כניסה</button>
     </form>
+    <button id="forgotLink" class="link" type="button">שכחתי סיסמה</button>
     <p id="localNote" class="auth__note" hidden>מצב מקומי: עד לחיבור Supabase הנתונים נשמרים רק במכשיר הזה.</p>
   </main>
 
@@ -51,8 +62,15 @@
   <main id="app" class="app" hidden>
     <nav class="seg" role="tablist">
       <button type="button" role="tab" data-view="home" class="is-active">מסך בית</button>
-      <button type="button" role="tab" data-view="history">היסטוריית מכירות</button>
-      <button type="button" role="tab" data-view="bonus" hidden>מחשבון הבונוס</button>
+      <button type="button" role="tab" data-view="history" class="seg__icon" aria-label="היסטוריית מכירות" title="היסטוריית מכירות">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/></svg>
+      </button>
+      <button type="button" role="tab" data-view="bonus" class="seg__icon" aria-label="מחשבון הבונוס" title="מחשבון הבונוס" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.75" width="14" height="18.5" rx="3"/><rect x="8" y="5.75" width="8" height="3.5" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg>
+      </button>
+      <button type="button" role="tab" data-view="account" class="seg__icon" aria-label="התחברות וסיסמה" title="התחברות וסיסמה">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"/></svg>
+      </button>
       <button type="button" role="tab" data-view="admin" hidden>ניהול משתמשים</button>
     </nav>
 
@@ -80,6 +98,45 @@
 
     <section id="home" class="cards"></section>
     <section id="history" class="history" hidden></section>
+
+    <section id="account" class="account" hidden>
+      <div id="codePanel" class="panel" hidden>
+        <h2>קוד שחזור הסיסמה</h2>
+        <p>הקוד האישי שלך לאיפוס סיסמה.</p>
+        <div class="code">
+          <strong id="accountCode"></strong>
+          <button class="copy" type="button" data-copy>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+            <span>העתקה</span>
+          </button>
+        </div>
+        <p>מומלץ לשמור את הקוד הזה על מנת לאפס סיסמה במידה ושכחת את הסיסמה.</p>
+      </div>
+      <form id="passwordForm" class="panel" autocomplete="off">
+        <h2>עדכון סיסמה</h2>
+        <p>הסיסמה החדשה תחליף את הנוכחית מיד.</p>
+        <label class="field">
+          <span>סיסמה נוכחית</span>
+          <div class="pw">
+          <input id="currentPassword" type="password" autocomplete="current-password" required>
+          <button class="eye" type="button" aria-label="הצגת הסיסמה" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="eye__off" d="M4 4l16 16"/></svg>
+          </button>
+          </div>
+        </label>
+        <label class="field">
+          <span>סיסמה חדשה</span>
+          <div class="pw">
+          <input id="newPassword" type="password" autocomplete="new-password" placeholder="6 תווים לפחות" minlength="6" required>
+          <button class="eye" type="button" aria-label="הצגת הסיסמה" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="eye__off" d="M4 4l16 16"/></svg>
+          </button>
+          </div>
+        </label>
+        <p id="passwordError" class="auth__error" role="alert" hidden></p>
+        <button id="passwordSubmit" class="btn" type="submit">עדכון סיסמה</button>
+      </form>
+    </section>
 
     <section id="admin" class="admin" hidden>
       <div class="stats stats--one">
@@ -122,17 +179,49 @@
           <b class="bfield__hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>הקישו למילוי</b>
           <small id="bonusHoursUnit">בחודש שנבחר</small>
         </label>
+        <label class="bfield">
+          <span class="bfield__name">שעות תקנון</span>
+          <input id="bonusNorm" type="text" inputmode="decimal" autocomplete="off" placeholder=" " aria-describedby="bonusNormUnit">
+          <b class="bfield__hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>הקישו למילוי</b>
+          <small id="bonusNormUnit">מופחתות מהשעות</small>
+        </label>
+        <label class="bfield">
+          <span class="bfield__name">ציון איכות</span>
+          <input id="bonusQuality" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder=" " aria-describedby="bonusQualityUnit">
+          <b class="bfield__hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>הקישו למילוי</b>
+          <small id="bonusQualityUnit">מספר שלם, 6 עד 10</small>
+        </label>
       </div>
 
       <dl class="bonus__rows">
         <div><dt>נקודות החודש</dt><dd id="bonusPts">0</dd></div>
         <div><dt>נקודות לשעה</dt><dd id="bonusRate">—</dd></div>
-        <div><dt>שכר שעתי בסיסי</dt><dd id="bonusWage"></dd></div>
+        <div><dt>יעד נקודות חודשי</dt><dd id="bonusGoal">—</dd></div>
+        <div><dt>מקדם (לפי ציון האיכות)</dt><dd id="bonusQualityK">—</dd></div>
+        <div><dt>שכר שעתי לחישוב</dt><dd id="bonusWage"></dd></div>
       </dl>
 
-      <p class="bonus__note">≈ הערכה בלבד. הסכום הסופי תלוי גם במשוב המנהלת, ולכן עשוי להיות שונה.</p>
+      <p class="bonus__note">≈ הערכה בלבד. ציון האיכות נקבע בפועל על ידי המנהלת, ולכן הסכום הסופי עשוי להיות שונה.</p>
     </section>
   </main>
+
+  <!-- חלון קוד השחזור: מוצג פעם אחת, אחרי הרשמה או בכניסה הראשונה מאז שהקוד נוצר -->
+  <div id="codeDialog" class="veil" role="dialog" aria-modal="true" aria-labelledby="codeDialogTitle" hidden>
+    <div class="dialog">
+      <div class="dialog__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg></div>
+      <h2 id="codeDialogTitle">קוד שחזור הסיסמה שלך</h2>
+      <p>אם שכחת את הסיסמה, הקוד הזה יאפשר לך לבחור סיסמה חדשה לבד.</p>
+      <div class="code">
+        <strong id="dialogCode"></strong>
+        <button class="copy" type="button" data-copy>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+          <span>העתקה</span>
+        </button>
+      </div>
+      <p>העתיקו ושמרו אותו במקום בטוח. אפשר לראות אותו שוב בלשונית "התחברות".</p>
+      <button id="codeDialogOk" class="btn" type="button">שמרתי, המשך</button>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
