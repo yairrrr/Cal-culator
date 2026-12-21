@@ -809,8 +809,12 @@
     try { await loadMonth(state.month); } catch (ex) { toast(ex.message); }
     render();
   });
-  $('#logout').addEventListener('click', async () => {
-    if (!confirm('לצאת מהחשבון?')) return;
+  $('#logout').addEventListener('click', () => { $('#logoutDialog').hidden = false; });
+  $('#logoutDialog').addEventListener('click', async (e) => {
+    const ok = e.target.closest('#logoutOk');
+    if (!ok && !e.target.closest('#logoutCancel') && e.target.closest('.dialog')) return;
+    $('#logoutDialog').hidden = true; // ביטול, נגיעה ברקע או יציאה
+    if (!ok) return;
     await store.signOut();
     showAuth();
   });

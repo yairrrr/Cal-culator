@@ -663,3 +663,8 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
 .sheet__item small { font-size: 14px; font-weight: 500; color: var(--muted); }
 .sheet__item.is-current { border-color: transparent; color: #fff; background: linear-gradient(150deg, #1c2a6b, #0f1535 62%); }
 .sheet__item.is-current small { color: #f6d57a; }
+
+/* ---------- חלונית אישור ---------- */
+.dialog__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.dialog .dialog__actions .btn { margin-top: 0; }
+.btn--ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
