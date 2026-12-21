@@ -19,7 +19,7 @@
   const BONUS = 10;
   const BONUS_ENABLED = true; // false מסתיר את לשונית מחשבון הבונוס
   const MIN_WAGE = 35.4; // שכר המינימום לשעה מ-1.4.2026 (182 שעות בחודש); המשתמש יכול לשנות
-  const BONUS_WAGE = 35.69; // ברירת המחדל לסכום הקבוע בנוסחת הבונוס; המשתמש יכול לשנות
+  const BONUS_WAGE = 35.69; // הסכום הקבוע בנוסחת הבונוס
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
 
@@ -479,12 +479,11 @@
     if (fill) {
       $('#bonusTarget').value = saved.target || '';
       $('#bonusQuality').value = saved.quality || '';
-      $('#bonusBase').value = saved.base || String(BONUS_WAGE);
       $('#bonusHours').value = saved.hours?.[state.month] || '';
       $('#bonusHourly').value = saved.hourly || MIN_WAGE.toFixed(2);
     }
     const points = sum(salesOf(state.month));
-    const target = num($('#bonusTarget').value), base = num($('#bonusBase').value);
+    const target = num($('#bonusTarget').value), base = BONUS_WAGE;
     const quality = factor($('#bonusQuality').value);
     $('#bonusPts').textContent = fmt(points);
     $('#bonusSub').textContent = `הערכת התגמול ל${keyDate(state.month).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}`;
@@ -493,8 +492,7 @@
     // בגיליון: בונוס = סכום קבוע × שעות × אחוז יעד × מקדם, ואחוז יעד = נקודות ÷ (שעות × יעד שעתי).
     // השעות מצטמצמות, ולכן: שווי נקודה = סכום קבוע × מקדם ÷ יעד שעתי, ובונוס = נקודות × שווי נקודה.
     const problem = !target ? 'הזינו יעד שעתי כדי לחשב'
-      : quality === null ? 'ציון איכות: מספר שלם בין 6 ל-10'
-      : !base ? 'הזינו סכום קבוע כדי לחשב' : '';
+      : quality === null ? 'ציון איכות: מספר שלם בין 6 ל-10' : '';
     const point = problem ? null : base * quality / target;
     // שכר הבסיס = שעות עבודה × שכר שעתי. מתווסף לבונוס רק כשהוזנו שעות.
     const hours = num($('#bonusHours').value), hourly = num($('#bonusHourly').value);
@@ -514,7 +512,6 @@
     const saved = bonusLoad();
     saved.target = $('#bonusTarget').value.trim();
     saved.quality = $('#bonusQuality').value.trim();
-    saved.base = $('#bonusBase').value.trim();
     saved.hours = { ...saved.hours, [state.month]: $('#bonusHours').value.trim() };
     saved.hourly = $('#bonusHourly').value.trim();
     try { localStorage.setItem(bonusKey(), JSON.stringify(saved)); } catch { /* אחסון חסום */ }
@@ -775,7 +772,7 @@
       if (state.view === 'admin') loadAdmin();
     }));
   document.querySelector('[data-view="bonus"]').hidden = !BONUS_ENABLED;
-  ['#bonusTarget', '#bonusQuality', '#bonusBase', '#bonusHours', '#bonusHourly'].forEach((id) => $(id).addEventListener('input', saveBonus));
+  ['#bonusTarget', '#bonusQuality', '#bonusHours', '#bonusHourly'].forEach((id) => $(id).addEventListener('input', saveBonus));
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
   $('#authForm').addEventListener('submit', submitAuth);
