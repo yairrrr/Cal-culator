@@ -106,10 +106,7 @@
         if (data === 'locked') throw new Error('האיפוס נחסם אחרי יותר מדי ניסיונות. פנו למנהל כדי לשחרר את החסימה.');
         if (data !== 'ok') throw new Error('שם המשתמש או קוד השחזור שגויים');
       },
-      async changePassword(current, next) {
-        const email = (await sb.auth.getSession()).data.session?.user?.email;
-        const probe = await sb.auth.signInWithPassword({ email, password: current });
-        if (probe.error) throw new Error(/invalid login/i.test(probe.error.message || '') ? 'הסיסמה הנוכחית שגויה' : 'אין חיבור לשרת, נסה שוב');
+      async changePassword(next) {
         check((await sb.auth.updateUser({ password: next })).error);
       },
       // ניהול משתמשים: השרת בודק בכל קריאה שהמשתמש המחובר הוא אדמין
@@ -177,9 +174,9 @@
       async recovery() { return null; }, // אין קוד שחזור במצב מקומי
       async recoverySeen() {},
       async resetWithCode() { throw new Error('איפוס בקוד לא זמין במצב מקומי'); },
-      async changePassword(current, next) {
+      async changePassword(next) {
         const users = get('cc.users', {}), u = users[user.id];
-        if (!u || u.hash !== await hash(user.id + ':' + current)) throw new Error('הסיסמה הנוכחית שגויה');
+        if (!u) throw new Error('המשתמש לא נמצא');
         u.hash = await hash(user.id + ':' + next);
         set('cc.users', users);
       },
@@ -364,14 +361,13 @@
 
   async function submitPassword(e) {
     e.preventDefault();
-    const current = $('#currentPassword').value, next = $('#newPassword').value;
+    const next = $('#newPassword').value;
     const err = $('#passwordError'), btn = $('#passwordSubmit');
     err.hidden = true;
     try {
       if (next.length < 6) throw new Error('הסיסמה חייבת להכיל לפחות 6 תווים');
-      if (next === current) throw new Error('הסיסמה החדשה זהה לנוכחית');
       btn.disabled = true;
-      await store.changePassword(current, next);
+      await store.changePassword(next);
       $('#passwordForm').reset();
       toast('הסיסמה עודכנה');
     } catch (ex) {
