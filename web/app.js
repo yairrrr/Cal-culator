@@ -18,7 +18,8 @@
   };
   const BONUS = 10;
   const BONUS_ENABLED = true; // false מסתיר את לשונית מחשבון הבונוס
-  const BONUS_WAGE = 35.69; // השכר השעתי הקבוע בנוסחת הבונוס
+  const MIN_WAGE = 35.4; // שכר המינימום לשעה מ-1.4.2026 (182 שעות בחודש); מתעדכן כל אפריל
+  const BONUS_WAGE = 35.69; // הסכום הקבוע בנוסחת הבונוס
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
 
@@ -106,10 +107,7 @@
         if (data === 'locked') throw new Error('האיפוס נחסם אחרי יותר מדי ניסיונות. פנו למנהל כדי לשחרר את החסימה.');
         if (data !== 'ok') throw new Error('שם המשתמש או קוד השחזור שגויים');
       },
-      async changePassword(current, next) {
-        const email = (await sb.auth.getSession()).data.session?.user?.email;
-        const probe = await sb.auth.signInWithPassword({ email, password: current });
-        if (probe.error) throw new Error(/invalid login/i.test(probe.error.message || '') ? 'הסיסמה הנוכחית שגויה' : 'אין חיבור לשרת, נסה שוב');
+      async changePassword(next) {
         check((await sb.auth.updateUser({ password: next })).error);
       },
       // ניהול משתמשים: השרת בודק בכל קריאה שהמשתמש המחובר הוא אדמין
@@ -177,9 +175,9 @@
       async recovery() { return null; }, // אין קוד שחזור במצב מקומי
       async recoverySeen() {},
       async resetWithCode() { throw new Error('איפוס בקוד לא זמין במצב מקומי'); },
-      async changePassword(current, next) {
+      async changePassword(next) {
         const users = get('cc.users', {}), u = users[user.id];
-        if (!u || u.hash !== await hash(user.id + ':' + current)) throw new Error('הסיסמה הנוכחית שגויה');
+        if (!u) throw new Error('המשתמש לא נמצא');
         u.hash = await hash(user.id + ':' + next);
         set('cc.users', users);
       },
@@ -246,15 +244,26 @@
   }
 
   function renderMonths() {
-    const sel = $('#month'), now = new Date();
+    const now = new Date(), list = $('#monthList');
     const stop = state.firstMonth < state.month ? state.firstMonth : state.month;
-    const label = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
-    sel.textContent = '';
+    const name = new Intl.DateTimeFormat('he-IL', { month: 'long' });
+    list.textContent = '';
     for (let d = new Date(now.getFullYear(), now.getMonth(), 1); monthKey(d) >= stop; d.setMonth(d.getMonth() - 1)) {
-      sel.add(new Option(label.format(d), monthKey(d)));
+      const key = monthKey(d), li = document.createElement('li'), btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sheet__item' + (key === state.month ? ' is-current' : '');
+      btn.dataset.month = key;
+      const text = document.createElement('span'), year = document.createElement('small');
+      text.textContent = name.format(d);
+      year.textContent = key === monthKey(now) ? 'החודש הנוכחי' : String(d.getFullYear());
+      btn.append(text, year);
+      li.append(btn);
+      list.append(li);
+      if (key === state.month) $('#month').textContent = `${name.format(d)} ${d.getFullYear()}`;
     }
-    sel.value = state.month;
   }
+
+  function closeMonths() { $('#monthSheet').hidden = true; }
 
   let confirmTimer;
   function renderHistory() {
@@ -332,6 +341,7 @@
     $('#bonus').hidden = state.view !== 'bonus';
     $('#admin').hidden = state.view !== 'admin';
     $('#account').hidden = state.view !== 'account';
+    $('#month').hidden = ['account', 'admin'].includes(state.view); // אין משמעות לחודש במסכים האלה
     $('#codePanel').hidden = !state.recovery;
     $('#accountCode').textContent = $('#dialogCode').textContent = state.recovery ? showCode(state.recovery.code) : '';
     document.querySelector('[data-view="admin"]').hidden = !state.admin;
@@ -364,14 +374,13 @@
 
   async function submitPassword(e) {
     e.preventDefault();
-    const current = $('#currentPassword').value, next = $('#newPassword').value;
+    const next = $('#newPassword').value;
     const err = $('#passwordError'), btn = $('#passwordSubmit');
     err.hidden = true;
     try {
       if (next.length < 6) throw new Error('הסיסמה חייבת להכיל לפחות 6 תווים');
-      if (next === current) throw new Error('הסיסמה החדשה זהה לנוכחית');
       btn.disabled = true;
-      await store.changePassword(current, next);
+      await store.changePassword(next);
       $('#passwordForm').reset();
       toast('הסיסמה עודכנה');
     } catch (ex) {
@@ -452,8 +461,6 @@
   }
 
   // ---------- מחשבון הבונוס ----------
-  // אחוז יעד = (נקודות / שעות) / יעד שעתי. תגמול = שעות × שכר × אחוז יעד,
-  // והשעות מצטמצמות: תגמול = שכר × נקודות / יעד שעתי.
   const bonusKey = () => `cc.bonus.${state.user?.id || 'anon'}`;
   const bonusLoad = () => { try { return JSON.parse(localStorage.getItem(bonusKey())) || {}; } catch { return {}; } };
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -471,43 +478,40 @@
     const saved = bonusLoad();
     if (fill) {
       $('#bonusTarget').value = saved.target || '';
-      $('#bonusHours').value = saved.hours?.[state.month] || '';
-      $('#bonusNorm').value = saved.norm?.[state.month] || '0';
       $('#bonusQuality').value = saved.quality || '';
+      $('#bonusHours').value = saved.hours?.[state.month] || '';
     }
     const points = sum(salesOf(state.month));
-    const target = num($('#bonusTarget').value), hours = num($('#bonusHours').value), norm = num($('#bonusNorm').value);
+    const target = num($('#bonusTarget').value), base = BONUS_WAGE;
     const quality = factor($('#bonusQuality').value);
     $('#bonusPts').textContent = fmt(points);
     $('#bonusSub').textContent = `הערכת התגמול ל${keyDate(state.month).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}`;
-    $('#bonusWage').textContent = `₪${BONUS_WAGE}`;
-    $('#bonusRate').textContent = hours ? dec(points / hours) : '—';
-    $('#bonusGoal').textContent = target && hours ? fmt(Math.round(hours * target)) : '—';
     $('#bonusQualityK').textContent = quality === null ? '—' : dec(quality, 2);
 
-    // בונוס = שכר × (שעות עבודה − שעות תקנון) × אחוז יעד × מקדם (לפי ציון האיכות)
-    // אחוז יעד = נקודות החודש ÷ (שעות עבודה × יעד שעתי)
-    const problem = !target && !hours ? 'הזינו יעד שעתי ושעות עבודה כדי לחשב'
-      : !target ? 'הזינו יעד שעתי כדי לחשב'
-      : !hours ? 'הזינו שעות עבודה כדי לחשב'
-      : norm > hours ? 'שעות התקנון גדולות משעות העבודה'
+    // בגיליון: בונוס = סכום קבוע × שעות × אחוז יעד × מקדם, ואחוז יעד = נקודות ÷ (שעות × יעד שעתי).
+    // השעות מצטמצמות, ולכן: שווי נקודה = סכום קבוע × מקדם ÷ יעד שעתי, ובונוס = נקודות × שווי נקודה.
+    const problem = !target ? 'הזינו יעד שעתי כדי לחשב'
       : quality === null ? 'ציון איכות: מספר שלם בין 6 ל-10' : '';
-    const pct = problem ? null : (points / (hours * target)) * 100;
-    const net = hours - norm;
-    $('#bonusPay').textContent = pct === null ? '—' : `≈ ₪${dec(BONUS_WAGE * net * pct / 100 * quality, 0)}`;
-    $('#bonusPct').textContent = pct === null ? problem : `${dec(pct)}% יעד`;
-    $('#bonusCalc').textContent = pct === null ? ''
-      : `${dec(net, 2)} שעות × ₪${BONUS_WAGE} × ${dec(pct)}% × ${dec(quality, 2)}`;
-    $('#bonusBar').style.width = `${Math.min(pct || 0, 100)}%`;
-    $('#bonus').classList.toggle('is-over', pct !== null && pct >= 100);
+    const point = problem ? null : base * quality / target;
+    // שכר הבסיס = שעות עבודה × שכר שעתי. מתווסף לבונוס רק כשהוזנו שעות.
+    const hours = num($('#bonusHours').value), hourly = MIN_WAGE;
+    const bonus = point === null ? null : points * point, wage = hours * hourly;
+    $('#bonusLabel').textContent = wage ? 'השכר הצפוי כולל בונוס' : 'התגמול הצפוי';
+    $('#bonusPay').textContent = bonus === null ? '—' : `≈ ₪${dec(bonus + wage, 0)}`;
+    $('#bonusPct').textContent = bonus === null ? problem
+      : wage ? `בונוס ₪${dec(bonus, 0)} + שכר בסיס ₪${dec(wage, 0)}` : `נקודה אחת שווה ₪${point.toFixed(2)}`;
+    $('#bonusCalc').textContent = bonus === null ? '' : `${fmt(points)} נקודות × ₪${point.toFixed(2)}`
+      + (wage ? ` + ${dec(hours, 2)} שעות × ₪${dec(hourly, 2)}` : '');
+    $('#bonusOnly').textContent = bonus === null ? '—' : `₪${dec(bonus, 0)}`;
+    $('#bonusWageSum').textContent = wage ? `₪${dec(wage, 0)}` : '—';
+    $('#bonusPoint').textContent = point === null ? '—' : `₪${point.toFixed(2)}`;
   }
 
   function saveBonus() {
     const saved = bonusLoad();
     saved.target = $('#bonusTarget').value.trim();
-    saved.hours = { ...saved.hours, [state.month]: $('#bonusHours').value.trim() };
-    saved.norm = { ...saved.norm, [state.month]: $('#bonusNorm').value.trim() };
     saved.quality = $('#bonusQuality').value.trim();
+    saved.hours = { ...saved.hours, [state.month]: $('#bonusHours').value.trim() };
     try { localStorage.setItem(bonusKey(), JSON.stringify(saved)); } catch { /* אחסון חסום */ }
     renderBonus(false);
   }
@@ -543,6 +547,8 @@
   }
 
   // מחליף את תוכן הכרטיס בשאלות; המכירה נרשמת רק אחרי התשובה האחרונה
+  let asking = null; // הכרטיס שמציג שאלות כרגע, ואיך לבטל אותו
+  let skipTapUntil = 0;
   function startQuiz(card) {
     const type = card.dataset.type, quiz = card.querySelector('.card__quiz'), yes = [];
     let left = CARDS[type].ask.length;
@@ -554,6 +560,12 @@
         <button type="button" class="q__btn q__btn--no" data-a="no">לא</button>
       </span>`).join('');
     card.classList.add('is-asking');
+    asking = { card, cancel() {
+      asking = null;
+      quiz.onclick = null;
+      quiz.textContent = '';
+      card.classList.remove('is-asking');
+    } };
     quiz.onclick = (e) => {
       const btn = e.target.closest('.q__btn'), row = btn?.closest('.q');
       if (!btn || row.classList.contains('is-done') || performance.now() - openedAt < TAP_GUARD) return;
@@ -562,6 +574,7 @@
       if (btn.dataset.a === 'yes') yes.push(row.dataset.q);
       setTimeout(() => row.classList.add('is-gone'), 320);
       if (--left === 0) {
+        asking = null; // כל השאלות נענו, המכירה כבר בדרך ואי אפשר לבטל
         setTimeout(() => {
           card.classList.remove('is-asking');
           card.restUntil = performance.now() + CARD_REST;
@@ -715,6 +728,7 @@
     state.recovery = null;
     state.view = 'home';
     $('#codeDialog').hidden = true;
+    closeMonths();
     $('#passwordForm').reset();
     $('#adminList').replaceChildren();
     $('#app').hidden = true;
@@ -727,8 +741,16 @@
   buildCards();
   setAuthMode('login');
 
+  // נגיעה בכל מקום מחוץ לכרטיס שמציג שאלות מבטלת אותן, בלי לרשום מכירה
+  document.addEventListener('pointerdown', (e) => {
+    if (!asking || asking.card.contains(e.target)) return;
+    asking.cancel();
+    skipTapUntil = performance.now() + 500; // שהנגיעה המבטלת לא תפעיל כרטיס אחר
+  }, true);
+
   $('#home').addEventListener('click', (e) => {
     const card = e.target.closest('.card');
+    if (performance.now() < skipTapUntil) return;
     if (!card || card.classList.contains('is-asking') || performance.now() < (card.restUntil || 0)) return;
     if (CARDS[card.dataset.type].ask.length) return startQuiz(card);
     card.restUntil = performance.now() + CARD_REST;
@@ -748,7 +770,7 @@
       if (state.view === 'admin') loadAdmin();
     }));
   document.querySelector('[data-view="bonus"]').hidden = !BONUS_ENABLED;
-  ['#bonusTarget', '#bonusHours', '#bonusNorm', '#bonusQuality'].forEach((id) => $(id).addEventListener('input', saveBonus));
+  ['#bonusTarget', '#bonusQuality', '#bonusHours'].forEach((id) => $(id).addEventListener('input', saveBonus));
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
   $('#authForm').addEventListener('submit', submitAuth);
@@ -767,8 +789,16 @@
     if (state.recovery) state.recovery.seen = true;
     store.recoverySeen().catch(() => {});
   });
-  $('#month').addEventListener('change', async (e) => {
-    state.month = e.target.value;
+  $('#month').addEventListener('click', () => {
+    $('#monthSheet').hidden = false;
+    $('#monthList .is-current')?.scrollIntoView({ block: 'center' });
+  });
+  $('#monthSheet').addEventListener('click', async (e) => {
+    const btn = e.target.closest('.sheet__item');
+    if (!btn) { if (!e.target.closest('.sheet')) closeMonths(); return; }
+    closeMonths();
+    if (btn.dataset.month === state.month) return;
+    state.month = btn.dataset.month;
     try { await loadMonth(state.month); } catch (ex) { toast(ex.message); }
     render();
   });

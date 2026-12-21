@@ -80,7 +80,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="sr">יציאה</span>
       </button>
-      <select id="month" class="pill pill--month" aria-label="בחירת חודש"></select>
+      <button id="month" class="pill pill--month" type="button" aria-haspopup="dialog" aria-label="בחירת חודש"></button>
     </div>
 
     <section class="stats" aria-live="polite">
@@ -116,15 +116,6 @@
         <h2>עדכון סיסמה</h2>
         <p>הסיסמה החדשה תחליף את הנוכחית מיד.</p>
         <label class="field">
-          <span>סיסמה נוכחית</span>
-          <div class="pw">
-          <input id="currentPassword" type="password" autocomplete="current-password" required>
-          <button class="eye" type="button" aria-label="הצגת הסיסמה" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="eye__off" d="M4 4l16 16"/></svg>
-          </button>
-          </div>
-        </label>
-        <label class="field">
           <span>סיסמה חדשה</span>
           <div class="pw">
           <input id="newPassword" type="password" autocomplete="new-password" placeholder="6 תווים לפחות" minlength="6" required>
@@ -159,9 +150,8 @@
         </div>
       </header>
       <div class="bonus__hero" aria-live="polite">
-        <span class="bonus__label">התגמול הצפוי</span>
+        <span id="bonusLabel" class="bonus__label">התגמול הצפוי</span>
         <strong id="bonusPay" class="bonus__pay">—</strong>
-        <div class="bonus__meter" aria-hidden="true"><span id="bonusBar"></span></div>
         <span id="bonusPct" class="bonus__pct">הזינו יעד שעתי כדי לחשב</span>
         <span id="bonusCalc" class="bonus__calc"></span>
       </div>
@@ -174,34 +164,28 @@
           <small id="bonusTargetUnit">יעד נקודות לשעה</small>
         </label>
         <label class="bfield">
-          <span class="bfield__name">שעות עבודה</span>
-          <input id="bonusHours" type="text" inputmode="decimal" autocomplete="off" placeholder=" " aria-describedby="bonusHoursUnit">
-          <b class="bfield__hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>הקישו למילוי</b>
-          <small id="bonusHoursUnit">בחודש שנבחר</small>
-        </label>
-        <label class="bfield">
-          <span class="bfield__name">שעות תקנון</span>
-          <input id="bonusNorm" type="text" inputmode="decimal" autocomplete="off" placeholder=" " aria-describedby="bonusNormUnit">
-          <b class="bfield__hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>הקישו למילוי</b>
-          <small id="bonusNormUnit">מופחתות מהשעות</small>
-        </label>
-        <label class="bfield">
           <span class="bfield__name">ציון איכות</span>
           <input id="bonusQuality" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder=" " aria-describedby="bonusQualityUnit">
           <b class="bfield__hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>הקישו למילוי</b>
           <small id="bonusQualityUnit">מספר שלם, 6 עד 10</small>
         </label>
+        <label class="bfield bfield--wide">
+          <span class="bfield__name">שעות עבודה</span>
+          <input id="bonusHours" type="text" inputmode="decimal" autocomplete="off" placeholder=" " aria-describedby="bonusHoursUnit">
+          <b class="bfield__hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>הקישו למילוי</b>
+          <small id="bonusHoursUnit">בחודש שנבחר</small>
+        </label>
       </div>
 
       <dl class="bonus__rows">
         <div><dt>נקודות החודש</dt><dd id="bonusPts">0</dd></div>
-        <div><dt>נקודות לשעה</dt><dd id="bonusRate">—</dd></div>
-        <div><dt>יעד נקודות חודשי</dt><dd id="bonusGoal">—</dd></div>
         <div><dt>מקדם (לפי ציון האיכות)</dt><dd id="bonusQualityK">—</dd></div>
-        <div><dt>שכר שעתי לחישוב</dt><dd id="bonusWage"></dd></div>
+        <div><dt>שווי נקודה אחת</dt><dd id="bonusPoint">—</dd></div>
+        <div><dt>בונוס</dt><dd id="bonusOnly">—</dd></div>
+        <div><dt>שכר בסיס (שעות × שכר מינימום)</dt><dd id="bonusWageSum">—</dd></div>
       </dl>
 
-      <p class="bonus__note">≈ הערכה בלבד. ציון האיכות נקבע בפועל על ידי המנהלת, ולכן הסכום הסופי עשוי להיות שונה.</p>
+      <p class="bonus__note">≈ הערכה בלבד, ברוטו לפני מיסים. ציון האיכות נקבע בפועל על ידי המנהלת, ולכן הסכום הסופי עשוי להיות שונה.</p>
     </section>
   </main>
 
@@ -220,6 +204,15 @@
       </div>
       <p>העתיקו ושמרו אותו במקום בטוח. אפשר לראות אותו שוב בלשונית "התחברות".</p>
       <button id="codeDialogOk" class="btn" type="button">שמרתי, המשך</button>
+    </div>
+  </div>
+
+  <!-- בחירת חודש: גיליון שנפתח מלמטה -->
+  <div id="monthSheet" class="veil veil--sheet" role="dialog" aria-modal="true" aria-labelledby="monthSheetTitle" hidden>
+    <div class="sheet">
+      <span class="sheet__grip" aria-hidden="true"></span>
+      <h2 id="monthSheetTitle">בחירת חודש</h2>
+      <ul id="monthList" class="sheet__list"></ul>
     </div>
   </div>
 
