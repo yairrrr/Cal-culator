@@ -17,7 +17,7 @@
     marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט' },
   };
   const BONUS = 10;
-  const BONUS_ENABLED = false; // מחשבון הבונוס מוסתר עד לאימות הנוסחה
+  const BONUS_ENABLED = true; // false מסתיר את לשונית מחשבון הבונוס
   const BONUS_WAGE = 35.69; // השכר השעתי הקבוע בנוסחת הבונוס
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
