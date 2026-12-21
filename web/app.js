@@ -543,6 +543,8 @@
   }
 
   // מחליף את תוכן הכרטיס בשאלות; המכירה נרשמת רק אחרי התשובה האחרונה
+  let asking = null; // הכרטיס שמציג שאלות כרגע, ואיך לבטל אותו
+  let skipTapUntil = 0;
   function startQuiz(card) {
     const type = card.dataset.type, quiz = card.querySelector('.card__quiz'), yes = [];
     let left = CARDS[type].ask.length;
@@ -554,6 +556,12 @@
         <button type="button" class="q__btn q__btn--no" data-a="no">לא</button>
       </span>`).join('');
     card.classList.add('is-asking');
+    asking = { card, cancel() {
+      asking = null;
+      quiz.onclick = null;
+      quiz.textContent = '';
+      card.classList.remove('is-asking');
+    } };
     quiz.onclick = (e) => {
       const btn = e.target.closest('.q__btn'), row = btn?.closest('.q');
       if (!btn || row.classList.contains('is-done') || performance.now() - openedAt < TAP_GUARD) return;
@@ -562,6 +570,7 @@
       if (btn.dataset.a === 'yes') yes.push(row.dataset.q);
       setTimeout(() => row.classList.add('is-gone'), 320);
       if (--left === 0) {
+        asking = null; // כל השאלות נענו, המכירה כבר בדרך ואי אפשר לבטל
         setTimeout(() => {
           card.classList.remove('is-asking');
           card.restUntil = performance.now() + CARD_REST;
@@ -727,8 +736,16 @@
   buildCards();
   setAuthMode('login');
 
+  // נגיעה בכל מקום מחוץ לכרטיס שמציג שאלות מבטלת אותן, בלי לרשום מכירה
+  document.addEventListener('pointerdown', (e) => {
+    if (!asking || asking.card.contains(e.target)) return;
+    asking.cancel();
+    skipTapUntil = performance.now() + 500; // שהנגיעה המבטלת לא תפעיל כרטיס אחר
+  }, true);
+
   $('#home').addEventListener('click', (e) => {
     const card = e.target.closest('.card');
+    if (performance.now() < skipTapUntil) return;
     if (!card || card.classList.contains('is-asking') || performance.now() < (card.restUntil || 0)) return;
     if (CARDS[card.dataset.type].ask.length) return startQuiz(card);
     card.restUntil = performance.now() + CARD_REST;
