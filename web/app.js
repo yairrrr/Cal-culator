@@ -371,13 +371,12 @@
   const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
   const dec = (n, d = 1) => n.toLocaleString('en-US', { maximumFractionDigits: d });
 
-  // ציון 6 עד 10 הופך למקדם: 6 → 0.8, 7 → 0.9, 8 → 1, 9 → 1.1, 10 → 1.2. שדה ריק נחשב 8.
-  // מחזיר null כשהציון מחוץ לטווח.
+  // ציון שלם בין 6 ל-10 הופך למקדם: 6 → 0.8, 7 → 0.9, 8 → 1, 9 → 1.1, 10 → 1.2.
+  // שדה ריק נחשב 8. מחזיר null לכל ערך אחר (כולל חצאים).
   function factor(raw) {
     const text = String(raw).trim();
     if (!text) return 1;
-    const n = parseFloat(text.replace(',', '.'));
-    return Number.isFinite(n) && n >= 6 && n <= 10 ? 0.8 + (n - 6) * 0.1 : null;
+    return /^(6|7|8|9|10)$/.test(text) ? (Number(text) + 2) / 10 : null;
   }
 
   function renderBonus(fill) {
@@ -406,8 +405,8 @@
       : !target ? 'הזינו יעד שעתי כדי לחשב'
       : !hours ? 'הזינו שעות עבודה כדי לחשב'
       : norm > hours ? 'שעות התקנון גדולות משעות העבודה'
-      : excel === null ? 'מקדם מצוינות: ציון בין 6 ל-10'
-      : quality === null ? 'ציון איכות: מספר בין 6 ל-10' : '';
+      : excel === null ? 'מקדם מצוינות: מספר שלם בין 6 ל-10'
+      : quality === null ? 'ציון איכות: מספר שלם בין 6 ל-10' : '';
     const pct = problem ? null : (points / (hours * target)) * 100;
     const net = hours - norm;
     $('#bonusPay').textContent = pct === null ? '—' : `≈ ₪${dec(BONUS_WAGE * net * pct / 100 * excel * quality, 0)}`;
