@@ -385,34 +385,31 @@
       $('#bonusTarget').value = saved.target || '';
       $('#bonusHours').value = saved.hours?.[state.month] || '';
       $('#bonusNorm').value = saved.norm?.[state.month] || '0';
-      $('#bonusExcel').value = saved.excel || '';
       $('#bonusQuality').value = saved.quality || '';
     }
     const points = sum(salesOf(state.month));
     const target = num($('#bonusTarget').value), hours = num($('#bonusHours').value), norm = num($('#bonusNorm').value);
-    const excel = factor($('#bonusExcel').value), quality = factor($('#bonusQuality').value);
+    const quality = factor($('#bonusQuality').value);
     $('#bonusPts').textContent = fmt(points);
     $('#bonusSub').textContent = `הערכת התגמול ל${keyDate(state.month).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}`;
     $('#bonusWage').textContent = `₪${BONUS_WAGE}`;
     $('#bonusRate').textContent = hours ? dec(points / hours) : '—';
     $('#bonusGoal').textContent = target && hours ? fmt(Math.round(hours * target)) : '—';
-    $('#bonusExcelK').textContent = excel === null ? '—' : dec(excel, 2);
     $('#bonusQualityK').textContent = quality === null ? '—' : dec(quality, 2);
 
-    // בונוס = שכר × (שעות עבודה − שעות תקנון) × אחוז יעד × מקדם מצוינות × מקדם איכות
+    // בונוס = שכר × (שעות עבודה − שעות תקנון) × אחוז יעד × מקדם (לפי ציון האיכות)
     // אחוז יעד = נקודות החודש ÷ (שעות עבודה × יעד שעתי)
     const problem = !target && !hours ? 'הזינו יעד שעתי ושעות עבודה כדי לחשב'
       : !target ? 'הזינו יעד שעתי כדי לחשב'
       : !hours ? 'הזינו שעות עבודה כדי לחשב'
       : norm > hours ? 'שעות התקנון גדולות משעות העבודה'
-      : excel === null ? 'מקדם מצוינות: מספר שלם בין 6 ל-10'
       : quality === null ? 'ציון איכות: מספר שלם בין 6 ל-10' : '';
     const pct = problem ? null : (points / (hours * target)) * 100;
     const net = hours - norm;
-    $('#bonusPay').textContent = pct === null ? '—' : `≈ ₪${dec(BONUS_WAGE * net * pct / 100 * excel * quality, 0)}`;
+    $('#bonusPay').textContent = pct === null ? '—' : `≈ ₪${dec(BONUS_WAGE * net * pct / 100 * quality, 0)}`;
     $('#bonusPct').textContent = pct === null ? problem : `${dec(pct)}% יעד`;
     $('#bonusCalc').textContent = pct === null ? ''
-      : `${dec(net, 2)} שעות × ₪${BONUS_WAGE} × ${dec(pct)}% × ${dec(excel, 2)} × ${dec(quality, 2)}`;
+      : `${dec(net, 2)} שעות × ₪${BONUS_WAGE} × ${dec(pct)}% × ${dec(quality, 2)}`;
     $('#bonusBar').style.width = `${Math.min(pct || 0, 100)}%`;
     $('#bonus').classList.toggle('is-over', pct !== null && pct >= 100);
   }
@@ -422,7 +419,6 @@
     saved.target = $('#bonusTarget').value.trim();
     saved.hours = { ...saved.hours, [state.month]: $('#bonusHours').value.trim() };
     saved.norm = { ...saved.norm, [state.month]: $('#bonusNorm').value.trim() };
-    saved.excel = $('#bonusExcel').value.trim();
     saved.quality = $('#bonusQuality').value.trim();
     try { localStorage.setItem(bonusKey(), JSON.stringify(saved)); } catch { /* אחסון חסום */ }
     renderBonus(false);
@@ -636,7 +632,7 @@
       if (state.view === 'admin') loadAdmin();
     }));
   document.querySelector('[data-view="bonus"]').hidden = !BONUS_ENABLED;
-  ['#bonusTarget', '#bonusHours', '#bonusNorm', '#bonusExcel', '#bonusQuality'].forEach((id) => $(id).addEventListener('input', saveBonus));
+  ['#bonusTarget', '#bonusHours', '#bonusNorm', '#bonusQuality'].forEach((id) => $(id).addEventListener('input', saveBonus));
   document.querySelectorAll('[data-auth]').forEach((b) =>
     b.addEventListener('click', () => setAuthMode(b.dataset.auth)));
   $('#authForm').addEventListener('submit', submitAuth);

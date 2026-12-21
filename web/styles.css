@@ -540,4 +540,3 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .user__input:focus { border-color: var(--ink); outline: 0; }
 .user__save, .user__cancel { flex: 1; }
 .user__err { flex: 1 1 100%; margin: 0; font-size: 14px; color: var(--danger); }
-.bfield--wide { grid-column: 1 / -1; }
