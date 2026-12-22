@@ -20,6 +20,8 @@
   const BONUS_ENABLED = true; // false מסתיר את לשונית מחשבון הבונוס
   const MIN_WAGE = 35.4; // שכר המינימום לשעה מ-1.4.2026 (182 שעות בחודש); מתעדכן כל אפריל
   const BONUS_WAGE = 35.69; // הסכום הקבוע בנוסחת הבונוס
+  // מקדם מצוינות לפי אחוז העמידה ביעד: [מאחוז, מקדם]. מעל 120% המקדם לא גדל עוד, אבל הבונוס כן.
+  const EXCELLENCE = [[120, 1.2], [100, 1.1], [80, 1], [60, 0.9], [0, 0.8]];
   const cfg = window.APP_CONFIG || {};
   const $ = (s) => document.querySelector(s);
 
@@ -474,6 +476,10 @@
     return /^(6|7|8|9|10)$/.test(text) ? (Number(text) + 2) / 10 : null;
   }
 
+  // אחוז העמידה ביעד, קטוע לשתי ספרות כדי ש-99.999% לא יוצג כ-100%. התוספת הזעירה מנטרלת שגיאות עיגול.
+  const attainment = (points, target, hours) => Math.floor(points / (target * hours) * 10000 + 1e-6) / 100;
+  const excellence = (pct) => EXCELLENCE.find(([from]) => pct >= from)[1];
+
   function renderBonus(fill) {
     const saved = bonusLoad();
     if (fill) {
@@ -489,12 +495,19 @@
     $('#bonusQualityK').textContent = quality === null ? '—' : dec(quality, 2);
 
     // בגיליון: בונוס = סכום קבוע × שעות × אחוז יעד × מקדם, ואחוז יעד = נקודות ÷ (שעות × יעד שעתי).
-    // השעות מצטמצמות, ולכן: שווי נקודה = סכום קבוע × מקדם ÷ יעד שעתי, ובונוס = נקודות × שווי נקודה.
+    // השעות מצטמצמות, ולכן: שווי נקודה = סכום קבוע × המקדמים ÷ יעד שעתי, ובונוס = נקודות × שווי נקודה.
+    // השעות עדיין קובעות את אחוז היעד, וממנו את מקדם המצוינות. בלי שעות המקדם הוא 1.
+    const hours = num($('#bonusHours').value), hourly = MIN_WAGE;
+    const pct = target && hours ? attainment(points, target, hours) : null;
+    const excel = pct === null ? 1 : excellence(pct);
+    $('#bonusAttain').textContent = pct === null ? '—' : `${dec(pct, 2)}%`;
+    $('#bonusExcel').textContent = pct === null ? '—' : dec(excel, 2);
+    $('#bonusExcelNote').textContent = pct === null ? 'הזינו יעד ושעות כדי לחשב'
+      : excel > 1 ? 'כפוף לאישור מנהל המוקד' : '';
     const problem = !target ? 'הזינו יעד שעתי כדי לחשב'
       : quality === null ? 'ציון איכות: מספר שלם בין 6 ל-10' : '';
-    const point = problem ? null : base * quality / target;
+    const point = problem ? null : base * quality * excel / target;
     // שכר הבסיס = שעות עבודה × שכר שעתי. מתווסף לבונוס רק כשהוזנו שעות.
-    const hours = num($('#bonusHours').value), hourly = MIN_WAGE;
     const bonus = point === null ? null : points * point, wage = hours * hourly;
     $('#bonusLabel').textContent = wage ? 'השכר הצפוי כולל בונוס' : 'התגמול הצפוי';
     $('#bonusPay').textContent = bonus === null ? '—' : `≈ ₪${dec(bonus + wage, 0)}`;
