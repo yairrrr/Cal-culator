@@ -499,6 +499,8 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
 .bonus__rows div { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0; }
 .bonus__rows div + div { border-top: 1px solid var(--line); }
 .bonus__rows dt { color: var(--muted); }
+.bonus__rows small { display: block; margin-top: 2px; font-size: 13px; }
+.bonus__rows small:empty { display: none; }
 .bonus__rows dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .bonus__note { margin: 14px 6px 0; font-size: 14px; line-height: 1.5; color: var(--muted); text-align: center; }
 .bonus__calc { display: block; margin-top: 6px; font-size: 14px; color: rgba(255, 255, 255, .62); font-variant-numeric: tabular-nums; }
