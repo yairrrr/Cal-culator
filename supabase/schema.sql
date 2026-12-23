@@ -203,15 +203,12 @@ begin
 end;
 $$;
 
--- רשימת המשתמשים מחזירה גם מי נעול
+-- רשימת המשתמשים לאדמין: שם ומצב חסימה בלבד. נתוני מכירות של משתמשים לא נחשפים, גם לא לאדמין.
 drop function public.admin_list_users();
 create function public.admin_list_users()
-  returns table (id uuid, username text, created_at timestamptz, last_sale_at timestamptz,
-                 month_sales bigint, month_points bigint, total_sales bigint, locked boolean)
+  returns table (id uuid, username text, locked boolean)
   language plpgsql stable security definer set search_path = ''
 as $$
-declare
-  month_start timestamptz := date_trunc('month', now() at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem';
 begin
   if not public.is_admin() then
     raise exception 'not allowed' using errcode = '42501';
@@ -219,15 +216,8 @@ begin
   return query
     select u.id,
            coalesce(u.raw_user_meta_data->>'username', '')::text,
-           u.created_at,
-           max(s.sold_at),
-           count(s.id) filter (where s.sold_at >= month_start),
-           coalesce(sum(s.points) filter (where s.sold_at >= month_start), 0)::bigint,
-           count(s.id),
            exists (select 1 from public.recovery_codes r where r.user_id = u.id and r.locked_at is not null)
     from auth.users u
-    left join public.sales s on s.user_id = u.id
-    group by u.id
     order by u.created_at;
 end;
 $$;
