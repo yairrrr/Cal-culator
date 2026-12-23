@@ -140,9 +140,7 @@
         const { data, error } = await sb.rpc('admin_list_users');
         check(error);
         return data.map((u) => ({
-          id: u.id, name: u.username, monthSales: u.month_sales, monthPoints: u.month_points,
-          lastSale: u.last_sale_at ? new Date(u.last_sale_at).getTime() : null,
-          locked: u.locked === true,
+          id: u.id, name: u.username, locked: u.locked === true,
         }));
       },
       async adminUnlock(id) {
@@ -437,8 +435,6 @@
     const li = el('li', 'user');
     const main = el('div', 'user__main');
     main.append(el('strong', 'user__name', u.name || '(ללא שם)'));
-    main.append(el('span', 'user__meta', u.monthSales > 0
-      ? `${fmt(u.monthSales)} מכירות החודש · ${fmt(u.monthPoints)} נקודות` : 'אין מכירות החודש'));
     const open = el('button', 'user__btn', 'עדכון סיסמה');
     open.type = 'button';
     const head = el('div', 'user__head');

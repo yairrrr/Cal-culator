@@ -574,7 +574,6 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
 .user__head { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .user__main { flex: 1; min-width: 0; }
 .user__name { display: block; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
-.user__meta { display: block; font-size: 14px; color: var(--muted); }
 .user__btn, .user__save, .user__cancel {
   flex: none;
   min-height: 44px;
