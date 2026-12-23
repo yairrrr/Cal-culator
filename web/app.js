@@ -359,6 +359,7 @@
     $('#kind').hidden = !home;
     $('#home').hidden = !home || state.kind !== 'cards';
     $('#loans').hidden = !home || state.kind !== 'loans';
+    $('#simOpen').hidden = !home || state.kind !== 'loans';
     document.querySelectorAll('[data-kind]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.kind === state.kind);
       b.setAttribute('aria-pressed', b.dataset.kind === state.kind);
@@ -551,6 +552,74 @@
     saved.hours = { ...saved.hours, [state.month]: $('#bonusHours').value.trim() };
     try { localStorage.setItem(bonusKey(), JSON.stringify(saved)); } catch { /* אחסון חסום */ }
     renderBonus(false);
+  }
+
+  // ---------- סימולטור הלוואה ----------
+  // הנוסחאות פוענחו מגיליון הסימולטור ומשחזרות את כל התוצאות שלו:
+  // החזר חודשי לפי שפיצר בריבית שנתית ÷ 12, וריבית גישור יומית (÷ 365) על הימים עד החיוב הראשון, פחות יום.
+  function loanCalc(amount, rate, months, days) {
+    const i = rate / 100 / 12;
+    const pay = i ? amount * i / (1 - (1 + i) ** -months) : amount / months;
+    const interest = pay * months - amount, bridge = amount * rate / 100 * days / 365;
+    return { pay, interest, days, bridge, total: interest + bridge };
+  }
+  // מספר מתוך טקסט: פסיק מפריד אלפים בסכום, ונקודה עשרונית באחוזים. null כשהשדה ריק, NaN כשהוא לא תקין.
+  function simNum(id, comma) {
+    const text = $(id).value.replace(/[\s₪%]/g, '').replace(/,/g, comma);
+    return !text ? null : /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+  }
+  const money = (n) => `${n < 0 ? '-' : ''}₪${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const dateText = (y, m, d) => `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+
+  function renderSim() {
+    const now = new Date();
+    $('#simToday').textContent = dateText(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    const first = $('#simDate').value.split('-').map(Number);
+    const picked = first.length === 3;
+    $('#simDateText').textContent = picked ? dateText(...first) : 'בחירת תאריך';
+    $('#simDateText').classList.toggle('is-empty', !picked);
+
+    const amount = simNum('#simAmount', ''), months = simNum('#simMonths', '');
+    const rate = simNum('#simRate', '.'), rate2 = simNum('#simRate2', '.');
+    // הפרש בימי לוח שנה, ב-UTC כדי ששעון קיץ לא ישנה את הספירה
+    const days = picked ? Math.round((Date.UTC(first[0], first[1] - 1, first[2])
+      - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5) - 1 : null;
+    const bad = (n) => n !== null && !(n >= 0);
+    const problem = amount !== null && !(amount > 0) ? 'סכום ההלוואה לא תקין'
+      : months !== null && !(Number.isInteger(months) && months > 0) ? 'מספר החודשים צריך להיות מספר שלם'
+        : bad(rate) || bad(rate2) || rate > 100 || rate2 > 100 ? 'הריבית צריכה להיות בין 0 ל-100'
+          : picked && days < 0 ? 'מועד החיוב הראשון צריך להיות אחרי היום'
+            : [amount, months, rate, days].includes(null) ? 'מלאו את כל השדות כדי לחשב' : '';
+    $('#simProblem').textContent = problem;
+    $('#simProblem').hidden = !problem;
+    $('#simResult').hidden = !!problem;
+    if (problem) return;
+
+    const a = loanCalc(amount, rate, months, days), b = rate2 === null ? null : loanCalc(amount, rate2, months, days);
+    $('#simDiff').hidden = $('#simHead2').hidden = !b;
+    $('#simHead1').textContent = `${dec(rate, 3)}%`;
+    if (b) {
+      $('#simHead2').textContent = `${dec(rate2, 3)}%`;
+      $('#simDiffTotal').textContent = money(a.total - b.total);
+      $('#simDiffMonth').textContent = money((a.total - b.total) / months);
+    }
+    const rows = [['החזר חודשי', 'pay'], ['ריבית ללא גישור', 'interest'], ['ימי גישור', 'days'], ['ריבית גישור', 'bridge'], ['סה״כ ריבית כולל גישור', 'total']];
+    const show = (r, key) => (key === 'days' ? String(r.days) : money(r[key]));
+    $('#simRows').innerHTML = rows.map(([label, key]) =>
+      `<tr${key === 'total' ? ' class="is-total"' : ''}><th scope="row">${label}</th><td>${show(a, key)}</td>${b ? `<td>${show(b, key)}</td>` : ''}</tr>`).join('');
+  }
+
+  function openSim() {
+    const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    $('#simDate').min = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+    renderSim();
+    $('#simDialog').hidden = false;
+    document.documentElement.classList.add('is-locked'); // שהמסך שמאחור לא ייגלל
+  }
+  function closeSim() {
+    $('#simDialog').hidden = true;
+    document.documentElement.classList.remove('is-locked');
+    document.activeElement?.blur();
   }
 
   function buildCards() {
@@ -790,6 +859,8 @@
     state.view = 'home';
     $('#codeDialog').hidden = true;
     closeMonths();
+    closeSim();
+    document.querySelectorAll('#simDialog input').forEach((i) => { i.value = ''; });
     $('#passwordForm').reset();
     $('#adminList').replaceChildren();
     $('#app').hidden = true;
@@ -879,6 +950,22 @@
     try { await loadMonth(state.month); } catch (ex) { toast(ex.message); }
     render();
   });
+  $('#simOpen').addEventListener('click', openSim);
+  $('#simDialog').addEventListener('click', (e) => {
+    if (e.target.closest('#simClose') || !e.target.closest('.dialog')) closeSim(); // איקס או נגיעה ברקע
+  });
+  $('#simDialog').addEventListener('input', renderSim);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#simDialog').hidden) closeSim(); });
+  // נגיעה בשדה מסמנת את כל המספר, כדי שהקלדה או מחיקה יחליפו אותו מיד
+  document.querySelectorAll('#simDialog .sfield input[type="text"]').forEach((i) =>
+    i.addEventListener('focus', () => setTimeout(() => {
+      if (document.activeElement === i) i.select(); // אחרי מעבר מהיר לשדה אחר, select היה מחזיר את הסמן לכאן
+    })));
+  $('#simAmount').addEventListener('change', () => {
+    const n = simNum('#simAmount', '');
+    if (n > 0) $('#simAmount').value = dec(n, 2);
+  });
+  $('#simDate').addEventListener('click', () => { try { $('#simDate').showPicker(); } catch { /* הדפדפן פותח לבד */ } });
   $('#logout').addEventListener('click', () => { $('#logoutDialog').hidden = false; });
   $('#logoutDialog').addEventListener('click', async (e) => {
     const ok = e.target.closest('#logoutOk');

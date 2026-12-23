@@ -682,6 +682,72 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
 .user__free { flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #8f1d14; color: #fff; font-weight: 700; font-size: 14px; }
 .user__free:disabled { opacity: .6; }
 
+/* ---------- סימולטור הלוואה ---------- */
+.is-locked, .is-locked body { overflow: hidden; }
+.pill--sim { display: inline-flex; align-items: center; gap: 6px; padding: 0 13px; flex: none; font-weight: 600; font-size: 15px; }
+.pill--sim svg, .sim__icon svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pill--sim ~ .pill--month { margin-inline-start: 0; }
+.pill--sim[hidden] ~ .pill--month { margin-inline-start: auto; }
+.pill--month { flex: none; white-space: nowrap; }
+.pill--user { min-width: 0; }
+/* כשלחצן הסימולטור מוצג, שלושת הלחצנים מצטופפים כדי ששם המשתמש לא ייחתך */
+.bar:has(.pill--sim:not([hidden])) { gap: 7px; }
+.bar:has(.pill--sim:not([hidden])) .pill { font-size: 15px; }
+.bar:has(.pill--sim:not([hidden])) .pill--user { padding: 0 11px; gap: 6px; }
+.bar:has(.pill--sim:not([hidden])) .pill--sim { padding: 0 10px; gap: 5px; }
+.bar:has(.pill--sim:not([hidden])) .pill--month { padding-inline: 12px 32px; background-position: left 10px center; background-size: 16px; }
+.veil--sim {
+  padding: calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 28px);
+  background: rgba(15, 21, 53, .45);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.sim { display: flex; flex-direction: column; max-width: 430px; max-height: 100%; min-height: 0; padding: 0; overflow: hidden; text-align: start; animation: pop .2s ease-out; }
+.veil--sim { grid-template-rows: minmax(0, 1fr); }
+@keyframes pop { from { opacity: 0; transform: scale(.95); } }
+.sim__head { display: flex; align-items: center; gap: 10px; flex: none; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
+.sim__icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(150deg, #1c2a6b, #0f1535); color: #f6d57a; }
+.sim .sim__head h2 { flex: 1; font-size: 20px; }
+.sim__close { display: grid; place-items: center; width: 44px; height: 44px; margin: -4px; border-radius: 50%; background: #efeae3; }
+.sim__close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.sim__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 16px; }
+.sim__fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sfield { display: block; min-width: 0; }
+.sfield--wide { grid-column: 1 / -1; }
+.sfield > span:first-child { display: block; margin: 0 4px 4px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.sfield input, .sfield__date b {
+  display: block; width: 100%; height: 48px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: #fff;
+  font-family: var(--f-num); font-size: 20px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums;
+}
+.sfield input:focus, .sfield__date:focus-within b { border-color: var(--ink); outline: 0; }
+.sfield input::placeholder { font-family: var(--f-ui); font-size: 15px; color: #8a8579; }
+.sfield__date { position: relative; display: block; }
+.sfield__date b { line-height: 46px; }
+.sfield__date b.is-empty { font-family: var(--f-ui); font-size: 16px; font-weight: 600; color: #3f5bd9; }
+.sfield__date input { position: absolute; inset: 0; opacity: 0; min-width: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.sim .sim__today { margin: 8px 4px 0; font-size: 14px; }
+.sim__today b { font-family: var(--f-num); font-weight: 500; color: var(--ink); }
+.sim .sim__problem { margin: 14px 0 0; padding: 12px; border-radius: 14px; background: #efeae3; text-align: center; font-weight: 500; color: var(--ink); }
+.sim__diff { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; padding: 12px 0; border-radius: 16px; background: linear-gradient(150deg, #1c2a6b, #0f1535); color: #fff; text-align: center; }
+.sim__diff div + div { border-inline-start: 1px solid rgba(255, 255, 255, .2); }
+.sim__diff span { display: block; font-size: 14px; color: rgba(255, 255, 255, .78); }
+.sim__diff strong { display: block; font-family: var(--f-num); font-size: 22px; font-weight: 500; color: #f6d57a; direction: ltr; }
+.sim__table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 14px; }
+.sim__table th, .sim__table td { padding: 9px 4px; text-align: end; }
+.sim__table td, .sim__table thead th { font-family: var(--f-num); font-weight: 500; font-variant-numeric: tabular-nums; font-size: 15px; white-space: nowrap; }
+.sim__table thead th { color: var(--muted); }
+.sim__table tbody th { font-weight: 400; color: var(--muted); text-align: start; }
+.sim__table tbody tr { border-top: 1px solid var(--line); }
+.sim__table .is-total th, .sim__table .is-total td { font-weight: 600; color: var(--ink); }
+.sim .sim__note { margin-top: 8px; font-size: 13px; text-align: center; }
+@media (max-width: 360px) {
+  .pill--sim span { display: none; }
+  .sim__diff strong { font-size: 18px; }
+  .sim__table td, .sim__table thead th { font-size: 13px; }
+  .sim__table tbody th { font-size: 13px; }
+}
+
 /* ---------- בחירת חודש ---------- */
 .veil--sheet { place-items: end center; padding: 0; }
 .sheet {
