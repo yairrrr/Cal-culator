@@ -8,6 +8,22 @@
     // כרטיס זמני: מ-1.1.2027 הוא לא מוצג במסך הבית, אבל המכירות שלו נשארות בהיסטוריה
     conversion: { label: 'הסבה', points: 25, serial: '0004', ask: [], until: new Date(2027, 0, 1) },
   };
+  // הלוואות: נרשמות בלחיצה אחת, בלי שאלות. מוצגות בזוגות לפי הסדר כאן (אקספרס מימין, מחוץ למסגרת משמאל).
+  const EXPRESS = 'הלוואת אקספרס', OVER = 'הלוואה מחוץ למסגרת';
+  const LOANS = {
+    loan_express:          { name: EXPRESS, group: 'חם', points: 55 },
+    loan_over:             { name: OVER, group: 'חם', points: 60 },
+    loan_express_new:      { name: EXPRESS, group: 'חם לקוח חדש', points: 65 },
+    loan_over_new:         { name: OVER, group: 'חם לקוח חדש', points: 70 },
+    loan_express_cold:     { name: EXPRESS, group: 'קר', points: 70 },
+    loan_over_cold:        { name: OVER, group: 'קר', points: 75 },
+    loan_express_cold_new: { name: EXPRESS, group: 'קר חדש', points: 80 },
+    loan_over_cold_new:    { name: OVER, group: 'קר חדש', points: 90 },
+    loan_choice:           { name: 'צ׳ויס', points: 70 },
+    loan_merge:            { name: 'חחק צירוף/התאמה', points: 60 },
+  };
+  for (const l of Object.values(LOANS)) Object.assign(l, { label: [l.name, l.group].filter(Boolean).join(' '), ask: [] });
+  const ITEMS = { ...CARDS, ...LOANS };
   const TAP_GUARD = 350;  // מונע מהקשה כפולה לענות על שאלה שרק הופיעה
   const CARD_REST = 700;  // מונע מהקשה נוספת לפתוח מכירה חדשה מיד אחרי סיום
   // שאלות כן/לא אחרי לחיצה על כרטיס; כל "כן" מוסיף BONUS נקודות
@@ -204,6 +220,7 @@
     admin: false, // נקבע רק לפי תשובת השרת
     recovery: null, // { code, seen } או null כשאין קוד לחשבון
     view: 'home',
+    kind: 'cards', // מה מוצג במסך הבית: cards או loans
     month: monthKey(new Date()),
     firstMonth: monthKey(new Date()),
     cache: new Map(), // monthKey -> מכירות, מהחדשה לישנה
@@ -299,7 +316,7 @@
           <button class="sale__del" type="button" aria-label="מחיקת מכירה">
             <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>`;
-        li.querySelector('.sale__title').textContent = CARDS[s.type]?.label || s.type;
+        li.querySelector('.sale__title').textContent = ITEMS[s.type]?.label || s.type;
         li.querySelector('.sale__time').textContent = timeFmt.format(s.at);
         li.querySelector('.sale__pts').textContent = `+${s.points}`;
         for (const k of s.extras || []) {
@@ -338,7 +355,14 @@
     $('#monthCnt').textContent = count(monthSales.length);
     $('#todayCnt').textContent = count(todaySales.length);
     renderMonths();
-    $('#home').hidden = state.view !== 'home';
+    const home = state.view === 'home';
+    $('#kind').hidden = !home;
+    $('#home').hidden = !home || state.kind !== 'cards';
+    $('#loans').hidden = !home || state.kind !== 'loans';
+    document.querySelectorAll('[data-kind]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.kind === state.kind);
+      b.setAttribute('aria-pressed', b.dataset.kind === state.kind);
+    });
     $('#history').hidden = state.view !== 'history';
     $('#bonus').hidden = state.view !== 'bonus';
     $('#admin').hidden = state.view !== 'admin';
@@ -559,6 +583,29 @@
       </div>`).join('');
   }
 
+  function buildLoans() {
+    $('#loans').innerHTML = Object.entries(LOANS).map(([type, l]) => `
+      <button type="button" class="loan card--${type}" data-type="${type}" aria-label="הוספת מכירה: ${l.label}, ${l.points} נקודות">
+        <span class="loan__top">
+          <span class="loan__plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></span>
+          ${l.group ? `<span class="loan__group">${l.group}</span>` : ''}
+        </span>
+        <span class="loan__name">${l.name}</span>
+        <span class="loan__pts"><b>${l.points}</b> נקודות</span>
+      </button>`).join('');
+  }
+
+  // המסך האחרון (כרטיסים או הלוואות) נשמר במכשיר לכל משתמש בנפרד, ונפתח שוב בכניסה הבאה
+  const kindKey = () => `cc.kind.${state.user?.id || 'anon'}`;
+  function loadKind() {
+    try { return localStorage.getItem(kindKey()) === 'loans' ? 'loans' : 'cards'; } catch { return 'cards'; }
+  }
+  function setKind(kind) {
+    state.kind = kind;
+    try { localStorage.setItem(kindKey(), kind); } catch { /* אחסון חסום */ }
+    render();
+  }
+
   // מחליף את תוכן הכרטיס בשאלות; המכירה נרשמת רק אחרי התשובה האחרונה
   let asking = null; // הכרטיס שמציג שאלות כרגע, ואיך לבטל אותו
   let skipTapUntil = 0;
@@ -617,7 +664,7 @@
   /* ================= פעולות ================= */
 
   async function addSale(type, cardEl, extras) {
-    const card = CARDS[type], now = monthKey(new Date());
+    const card = ITEMS[type], now = monthKey(new Date());
     const points = card.points + BONUS * extras.length;
     state.month = now; // מכירה חדשה תמיד נרשמת לחודש הנוכחי
     const sale = { id: 'tmp-' + Date.now(), type, points, extras, at: Date.now(), pending: true };
@@ -714,6 +761,7 @@
     state.removed.clear();
     state.confirm = null;
     state.view = 'home';
+    state.kind = loadKind();
     state.month = monthKey(new Date());
     $('#userName').textContent = user.name;
     $('#auth').hidden = true;
@@ -752,6 +800,7 @@
   /* ================= אתחול ================= */
 
   buildCards();
+  buildLoans();
   setAuthMode('login');
 
   // נגיעה בכל מקום מחוץ לכרטיס שמציג שאלות מבטלת אותן, בלי לרשום מכירה
@@ -775,6 +824,14 @@
       e.target.click();
     }
   });
+  $('#loans').addEventListener('click', (e) => {
+    const loan = e.target.closest('.loan');
+    if (!loan || performance.now() < (loan.restUntil || 0)) return;
+    loan.restUntil = performance.now() + CARD_REST;
+    addSale(loan.dataset.type, loan, []);
+  });
+  document.querySelectorAll('[data-kind]').forEach((b) =>
+    b.addEventListener('click', () => setKind(b.dataset.kind)));
   document.querySelectorAll('[data-view]').forEach((b) =>
     b.addEventListener('click', () => {
       if (b.dataset.view === 'admin' && !state.admin) return;
