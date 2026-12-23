@@ -24,6 +24,9 @@
   };
   for (const l of Object.values(LOANS)) Object.assign(l, { label: [l.name, l.group].filter(Boolean).join(' '), ask: [] });
   const ITEMS = { ...CARDS, ...LOANS };
+  // נקודות שנוספו ידנית במסד הנתונים מסומנות כך: הן נספרות בנקודות, אבל לא כמכירה ולא מוצגות בהיסטוריה
+  const MANUAL = 'תוספת ידנית';
+  const realSales = (list) => list.filter((s) => !s.extras?.includes(MANUAL));
   const TAP_GUARD = 350;  // מונע מהקשה כפולה לענות על שאלה שרק הופיעה
   const CARD_REST = 700;  // מונע מהקשה נוספת לפתוח מכירה חדשה מיד אחרי סיום
   // שאלות כן/לא אחרי לחיצה על כרטיס; כל "כן" מוסיף BONUS נקודות
@@ -288,7 +291,7 @@
   function renderHistory() {
     const box = $('#history');
     box.textContent = '';
-    const sales = salesOf(state.month);
+    const sales = realSales(salesOf(state.month));
     if (!sales.length) {
       box.innerHTML = '<p class="empty">עדיין אין מכירות בחודש הזה</p>';
       return;
@@ -352,8 +355,8 @@
     const count = (n) => (n === 1 ? 'מכירה אחת' : `${n} מכירות`);
     setNum($('#monthPts'), sum(monthSales));
     setNum($('#todayPts'), sum(todaySales));
-    $('#monthCnt').textContent = count(monthSales.length);
-    $('#todayCnt').textContent = count(todaySales.length);
+    $('#monthCnt').textContent = count(realSales(monthSales).length);
+    $('#todayCnt').textContent = count(realSales(todaySales).length);
     renderMonths();
     const home = state.view === 'home';
     $('#kind').hidden = !home;
