@@ -83,6 +83,11 @@
       <button id="month" class="pill pill--month" type="button" aria-haspopup="dialog" aria-label="בחירת חודש"></button>
     </div>
 
+    <div id="kind" class="seg kind" role="group" aria-label="סוג המכירה">
+      <button type="button" data-kind="cards" class="is-active">כרטיסים</button>
+      <button type="button" data-kind="loans">הלוואות</button>
+    </div>
+
     <section class="stats" aria-live="polite">
       <div class="stat">
         <span class="stat__label">נקודות החודש</span>
@@ -97,6 +102,7 @@
     </section>
 
     <section id="home" class="cards"></section>
+    <section id="loans" class="loans" hidden></section>
     <section id="history" class="history" hidden></section>
 
     <section id="account" class="account" hidden>

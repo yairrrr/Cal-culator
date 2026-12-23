@@ -3,7 +3,10 @@
 create table public.sales (
   id        uuid primary key default gen_random_uuid(),
   user_id   uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  card_type text not null check (card_type in ('cold', 'hot', 'other', 'conversion')),
+  card_type text not null check (card_type in (
+    'cold', 'hot', 'other', 'conversion',
+    'loan_express', 'loan_over', 'loan_express_new', 'loan_over_new', 'loan_express_cold', 'loan_over_cold',
+    'loan_express_cold_new', 'loan_over_cold_new', 'loan_choice', 'loan_merge')),
   points    integer not null check (points > 0),
   extras    text[] not null default '{}', -- השאלות שנענו ב"כן"
   sold_at   timestamptz not null default now()
