@@ -11,8 +11,8 @@
   // הלוואות: נרשמות בלחיצה אחת, בלי שאלות. מוצגות בזוגות לפי הסדר כאן (אקספרס מימין, מחוץ למסגרת משמאל).
   const EXPRESS = 'הלוואת אקספרס', OVER = 'הלוואה מחוץ למסגרת';
   const LOANS = {
-    loan_express:          { name: EXPRESS, points: 55 },
-    loan_over:             { name: OVER, points: 60 },
+    loan_express:          { name: EXPRESS, group: 'חם', points: 55 },
+    loan_over:             { name: OVER, group: 'חם', points: 60 },
     loan_express_new:      { name: EXPRESS, group: 'לקוח חדש', points: 65 },
     loan_over_new:         { name: OVER, group: 'לקוח חדש', points: 70 },
     loan_express_cold:     { name: EXPRESS, group: 'קר', points: 70 },
