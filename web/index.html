@@ -76,9 +76,13 @@
 
     <div class="bar">
       <button id="logout" class="pill pill--user" type="button">
-        <span id="userName"></span>
+        <span id="userName" dir="auto"></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="sr">יציאה</span>
+      </button>
+      <button id="simOpen" class="pill pill--sim" type="button" aria-haspopup="dialog" aria-label="סימולטור הלוואה" title="סימולטור הלוואה" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.75" width="14" height="18.5" rx="3"/><rect x="8" y="5.75" width="8" height="3.5" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg>
+        <span>סימולטור<br>הלוואה</span>
       </button>
       <button id="month" class="pill pill--month" type="button" aria-haspopup="dialog" aria-label="בחירת חודש"></button>
     </div>
@@ -234,6 +238,41 @@
       <span class="sheet__grip" aria-hidden="true"></span>
       <h2 id="monthSheetTitle">בחירת חודש</h2>
       <ul id="monthList" class="sheet__list"></ul>
+    </div>
+  </div>
+
+  <!-- סימולטור הלוואה: נפתח מעל מסך ההלוואות -->
+  <div id="simDialog" class="veil veil--sim" role="dialog" aria-modal="true" aria-labelledby="simTitle" hidden>
+    <div class="dialog sim">
+      <header class="sim__head">
+        <span class="sim__icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.75" width="14" height="18.5" rx="3"/><rect x="8" y="5.75" width="8" height="3.5" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg></span>
+        <h2 id="simTitle">סימולטור הלוואה</h2>
+        <button id="simClose" class="sim__close" type="button" aria-label="סגירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <div class="sim__body">
+        <div class="sim__fields">
+          <label class="sfield"><span>סכום ההלוואה (₪)</span><input id="simAmount" type="text" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+          <label class="sfield"><span>מס׳ חודשים</span><input id="simMonths" type="text" inputmode="numeric" maxlength="3" autocomplete="off" dir="ltr"></label>
+          <label class="sfield"><span>ריבית שנתית (%)</span><input id="simRate" type="text" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+          <label class="sfield"><span>ריבית להשוואה (%)</span><input id="simRate2" type="text" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="לא חובה"></label>
+          <label class="sfield sfield--wide"><span>מועד חיוב ראשון</span>
+            <span class="sfield__date"><b id="simDateText">בחירת תאריך</b><input id="simDate" type="date" aria-label="מועד חיוב ראשון"></span>
+          </label>
+        </div>
+        <p class="sim__today">תאריך לקיחת ההלוואה: <b id="simToday"></b> (היום)</p>
+        <p id="simProblem" class="sim__problem" role="status"></p>
+        <div id="simResult" hidden>
+          <div id="simDiff" class="sim__diff">
+            <div><span>סה״כ הפרש</span><strong id="simDiffTotal"></strong></div>
+            <div><span>הפרש חודשי</span><strong id="simDiffMonth"></strong></div>
+          </div>
+          <table class="sim__table">
+            <thead><tr><td></td><th id="simHead1" scope="col"></th><th id="simHead2" scope="col"></th></tr></thead>
+            <tbody id="simRows"></tbody>
+          </table>
+        </div>
+        <p class="sim__note">הערכה בלבד, לפי לוח שפיצר.</p>
+      </div>
     </div>
   </div>
 

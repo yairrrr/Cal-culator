@@ -1,5 +1,5 @@
 // רשת קודם, מטמון כגיבוי: עדכונים מגיעים מיד, והמעטפת נטענת גם בלי קליטה.
-const CACHE = 'cal-culator-v26';
+const CACHE = 'cal-culator-v27';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
