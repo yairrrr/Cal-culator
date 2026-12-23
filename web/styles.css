@@ -280,17 +280,17 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
 .loan:active { transform: scale(.96); }
 .loan.added { animation: added .4s ease; }
 .loan__top { display: flex; justify-content: space-between; align-items: center; }
-.loan__plus { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, .24); }
-.loan__plus svg { width: 18px; height: 18px; }
-.loan__group { white-space: nowrap; padding: 3px 11px; border-radius: 999px; background: rgba(255, 255, 255, .24); font-size: 14px; font-weight: 600; }
+.loan__plus { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .24); }
+.loan__plus svg { width: 16px; height: 16px; }
+.loan__group { white-space: nowrap; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .24); font-size: 13px; font-weight: 600; }
 .loan__name { margin-top: auto; font-size: 18px; font-weight: 600; line-height: 1.25; }
 .loan__pts { margin-top: 4px; font-size: 15px; }
 .loan__pts b { font-family: var(--f-num); font-size: 26px; font-weight: 500; line-height: 1.1; }
 
 @media (max-width: 360px) {
   .loan { padding: 11px; }
-  .loan__plus { width: 28px; height: 28px; }
-  .loan__group { padding: 2px 8px; font-size: 13px; }
+  .loan__plus { width: 24px; height: 24px; }
+  .loan__group { padding: 2px 6px; font-size: 12px; }
   .loan__name { font-size: 16px; }
 }
 

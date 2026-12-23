@@ -13,8 +13,8 @@
   const LOANS = {
     loan_express:          { name: EXPRESS, group: 'חם', points: 55 },
     loan_over:             { name: OVER, group: 'חם', points: 60 },
-    loan_express_new:      { name: EXPRESS, group: 'לקוח חדש', points: 65 },
-    loan_over_new:         { name: OVER, group: 'לקוח חדש', points: 70 },
+    loan_express_new:      { name: EXPRESS, group: 'חם לקוח חדש', points: 65 },
+    loan_over_new:         { name: OVER, group: 'חם לקוח חדש', points: 70 },
     loan_express_cold:     { name: EXPRESS, group: 'קר', points: 70 },
     loan_over_cold:        { name: OVER, group: 'קר', points: 75 },
     loan_express_cold_new: { name: EXPRESS, group: 'קר חדש', points: 80 },
