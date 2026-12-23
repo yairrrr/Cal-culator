@@ -686,6 +686,7 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
 .is-locked, .is-locked body { overflow: hidden; }
 .pill--sim { display: inline-flex; align-items: center; gap: 6px; padding: 0 13px; flex: none; font-weight: 600; font-size: 15px; }
 .pill--sim svg, .sim__icon svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pill--sim span { font-size: 12.5px; line-height: 1.2; text-align: start; }
 .pill--sim ~ .pill--month { margin-inline-start: 0; }
 .pill--sim[hidden] ~ .pill--month { margin-inline-start: auto; }
 .pill--month { flex: none; white-space: nowrap; }
@@ -694,7 +695,7 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
 .bar:has(.pill--sim:not([hidden])) { gap: 7px; }
 .bar:has(.pill--sim:not([hidden])) .pill { font-size: 15px; }
 .bar:has(.pill--sim:not([hidden])) .pill--user { padding: 0 11px; gap: 6px; }
-.bar:has(.pill--sim:not([hidden])) .pill--sim { padding: 0 10px; gap: 5px; }
+.bar:has(.pill--sim:not([hidden])) .pill--sim { padding: 0 12px; gap: 6px; }
 .bar:has(.pill--sim:not([hidden])) .pill--month { padding-inline: 12px 32px; background-position: left 10px center; background-size: 16px; }
 .veil--sim {
   padding: calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 28px);
