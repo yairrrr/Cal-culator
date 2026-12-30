@@ -227,6 +227,7 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
   text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
 }
 .card__title { top: 13%; font-size: 6.6cqw; font-weight: 700; line-height: 1.2; }
+.card__pts b { font-weight: inherit; }
 .card__pts { top: 32%; font-size: 4.5cqw; opacity: .92; line-height: 1.2; }
 .card__chip { position: absolute; left: 8.5%; top: 27%; width: 13cqw; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
 .card__num {
@@ -747,6 +748,31 @@ nav.seg .seg__icon { flex: 0 0 54px; display: grid; place-items: center; padding
   .sim__table td, .sim__table thead th { font-size: 13px; }
   .sim__table tbody th { font-size: 13px; }
 }
+
+/* ---------- הוספת נקודות ידנית ---------- */
+.entry {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 50px; margin-top: 16px;
+  border: 1.5px dashed #b9b2a7; border-radius: 16px;
+  font-size: 16px; font-weight: 600; color: #3f5bd9;
+}
+.entry svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.card--manual { --c1: #1c2a6b; --c3: #0f1535; }
+.sim .auth__error { margin: 10px 4px 0; color: var(--danger); font-size: 15px; }
+
+/* ---------- עריכת נקודות בהגדרות ---------- */
+.points summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -20px -18px; padding: 16px 18px; min-height: 48px; list-style: none; cursor: pointer; }
+.points summary::-webkit-details-marker { display: none; }
+.points summary strong { display: block; font-size: 19px; font-weight: 600; }
+.points summary small { font-size: 14px; color: var(--muted); }
+.points summary svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.points[open] summary { margin-bottom: 0; }
+.points[open] summary svg { transform: rotate(180deg); }
+.prow { margin-bottom: 12px; }
+.prow label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 16px; }
+.prow input { flex: none; width: 84px; height: 46px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: center; font-family: var(--f-num); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.prow input:focus { border-color: var(--ink); outline: 0; }
+.points .link { margin-top: 6px; }
 
 /* ---------- בחירת חודש ---------- */
 .veil--sheet { place-items: end center; padding: 0; }
