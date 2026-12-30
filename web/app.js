@@ -24,18 +24,28 @@
   };
   for (const l of Object.values(LOANS)) Object.assign(l, { label: [l.name, l.group].filter(Boolean).join(' '), ask: [] });
   const ITEMS = { ...CARDS, ...LOANS };
-  // נקודות שנוספו ידנית במסד הנתונים מסומנות כך: הן נספרות בנקודות, אבל לא כמכירה ולא מוצגות בהיסטוריה
+  // נקודות שנוספו ישירות במסד הנתונים מסומנות כך: הן נספרות בנקודות, אבל לא כמכירה ולא מוצגות בהיסטוריה
   const MANUAL = 'תוספת ידנית';
-  const realSales = (list) => list.filter((s) => !s.extras?.includes(MANUAL));
+  const shown = (list) => list.filter((s) => !s.extras?.includes(MANUAL));
+  // רשומת נקודות שהמשתמש הוסיף מההיסטוריה: מוצגת שם, אבל לא נספרת כמכירה
+  const ENTRY = 'manual', ENTRY_LABEL = 'הוספה ידנית', ENTRY_MAX = 99999;
+  const realSales = (list) => shown(list).filter((s) => s.type !== ENTRY);
   const TAP_GUARD = 350;  // מונע מהקשה כפולה לענות על שאלה שרק הופיעה
   const CARD_REST = 700;  // מונע מהקשה נוספת לפתוח מכירה חדשה מיד אחרי סיום
-  // שאלות כן/לא אחרי לחיצה על כרטיס; כל "כן" מוסיף BONUS נקודות
+  // שאלות כן/לא אחרי לחיצה על כרטיס; כל "כן" מוסיף את הנקודות של אותה תוספת
   const QUESTIONS = {
-    ultimate:  { text: 'הנפקה אולטימטיבית?', tag: 'אולטימטיבית' },
-    standing:  { text: 'העברת הו״ק?',        tag: 'הו״ק' },
-    marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט' },
+    ultimate:  { text: 'הנפקה אולטימטיבית?', tag: 'אולטימטיבית', points: 10 },
+    standing:  { text: 'העברת הו״ק?',        tag: 'הו״ק', points: 10 },
+    marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט', points: 10 },
   };
-  const BONUS = 10;
+  // הנקודות ניתנות לשינוי בהגדרות, לכל משתמש בנפרד: כרטיסים, הלוואות ותוספות
+  const POINTS_MAX = 9999;
+  const DEFAULTS = Object.fromEntries(Object.entries({ ...ITEMS, ...QUESTIONS }).map(([k, i]) => [k, i.points]));
+  const minPoints = (key) => (QUESTIONS[key] ? 0 : 1); // תוספת יכולה להיות שווה 0, מכירה לא
+  // נשמרים רק ערכים ששונו ותקינים; כל השאר לפי ברירת המחדל
+  const cleanPoints = (raw) => Object.fromEntries(Object.keys(DEFAULTS)
+    .filter((k) => Number.isInteger(raw?.[k]) && raw[k] >= minPoints(k) && raw[k] <= POINTS_MAX && raw[k] !== DEFAULTS[k])
+    .map((k) => [k, raw[k]]));
   const BONUS_ENABLED = true; // false מסתיר את לשונית מחשבון הבונוס
   const MIN_WAGE = 35.4; // שכר המינימום לשעה מ-1.4.2026 (182 שעות בחודש); מתעדכן כל אפריל
   const BONUS_WAGE = 35.69; // הסכום הקבוע בנוסחת הבונוס
@@ -67,7 +77,7 @@
       return `${local}@${cfg.emailDomain || 'cal-culator.app'}`;
     };
     const userOf = (session) => session?.user
-      ? { id: session.user.id, name: session.user.user_metadata?.username || '' } : null;
+      ? { id: session.user.id, name: session.user.user_metadata?.username || '', points: session.user.user_metadata?.points } : null;
     const row = (r) => ({ id: r.id, type: r.card_type, points: r.points, extras: r.extras || [], at: new Date(r.sold_at).getTime() });
     const check = (error) => {
       if (!error) return;
@@ -109,8 +119,9 @@
         check(error);
         return data[0] ? new Date(data[0].sold_at).getTime() : null;
       },
-      async add(type, points, extras) {
-        const { data, error } = await sb.from('sales').insert({ card_type: type, points, extras }).select().single();
+      async add(type, points, extras, at) {
+        const { data, error } = await sb.from('sales')
+          .insert({ card_type: type, points, extras, ...(at && { sold_at: new Date(at).toISOString() }) }).select().single();
         check(error);
         return row(data);
       },
@@ -131,6 +142,13 @@
       async changePassword(next) {
         check((await sb.auth.updateUser({ password: next })).error);
       },
+      // הנקודות האישיות נשמרות בפרטי החשבון של המשתמש המחובר בלבד
+      async points() {
+        const { data, error } = await sb.auth.getUser();
+        check(error);
+        return data.user?.user_metadata?.points;
+      },
+      async savePoints(points) { check((await sb.auth.updateUser({ data: { points } })).error); },
       // ניהול משתמשים: השרת בודק בכל קריאה שהמשתמש המחובר הוא אדמין
       async isAdmin() {
         const { data, error } = await sb.rpc('is_admin');
@@ -184,12 +202,14 @@
         const all = get(key(), []);
         return all.length ? Math.min(...all.map((s) => s.at)) : null;
       },
-      async add(type, points, extras) {
-        const sale = { id: crypto.randomUUID(), type, points, extras, at: Date.now() };
+      async add(type, points, extras, at) {
+        const sale = { id: crypto.randomUUID(), type, points, extras, at: at || Date.now() };
         set(key(), [...get(key(), []), sale]);
         return sale;
       },
       async remove(id) { set(key(), get(key(), []).filter((s) => s.id !== id)); },
+      async points() { return get('cc.points.' + user.id, {}); },
+      async savePoints(points) { set('cc.points.' + user.id, points); },
       async isAdmin() { return false; }, // אין ניהול משתמשים במצב מקומי
       async recovery() { return null; }, // אין קוד שחזור במצב מקומי
       async recoverySeen() {},
@@ -219,6 +239,7 @@
   const state = {
     user: null,
     admin: false, // נקבע רק לפי תשובת השרת
+    points: {},     // נקודות שהמשתמש שינה מברירת המחדל
     recovery: null, // { code, seen } או null כשאין קוד לחשבון
     view: 'home',
     kind: 'cards', // מה מוצג במסך הבית: cards או loans
@@ -289,7 +310,7 @@
   function renderHistory() {
     const box = $('#history');
     box.textContent = '';
-    const sales = realSales(salesOf(state.month));
+    const sales = shown(salesOf(state.month));
     if (!sales.length) {
       box.innerHTML = '<p class="empty">עדיין אין מכירות בחודש הזה</p>';
       return;
@@ -317,9 +338,9 @@
           <button class="sale__del" type="button" aria-label="מחיקת מכירה">
             <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>`;
-        li.querySelector('.sale__title').textContent = ITEMS[s.type]?.label || s.type;
+        li.querySelector('.sale__title').textContent = s.type === ENTRY ? ENTRY_LABEL : ITEMS[s.type]?.label || s.type;
         li.querySelector('.sale__time').textContent = timeFmt.format(s.at);
-        li.querySelector('.sale__pts').textContent = `+${s.points}`;
+        li.querySelector('.sale__pts').textContent = `+${fmt(s.points)}`;
         for (const k of s.extras || []) {
           const tag = document.createElement('span');
           tag.className = 'sale__tag';
@@ -327,6 +348,7 @@
           li.querySelector('.sale__meta').append(tag);
         }
         const del = li.querySelector('.sale__del');
+        if (s.type === ENTRY) del.setAttribute('aria-label', 'מחיקת הנקודות');
         del.disabled = !!s.pending;
         if (state.confirm === s.id) {
           del.classList.add('is-confirm');
@@ -365,7 +387,7 @@
       b.classList.toggle('is-active', b.dataset.kind === state.kind);
       b.setAttribute('aria-pressed', b.dataset.kind === state.kind);
     });
-    $('#history').hidden = state.view !== 'history';
+    $('#history').hidden = $('#entryOpen').hidden = state.view !== 'history';
     $('#bonus').hidden = state.view !== 'bonus';
     $('#admin').hidden = state.view !== 'admin';
     $('#account').hidden = state.view !== 'account';
@@ -621,11 +643,10 @@
     document.activeElement?.blur();
   }
 
+  const liveCards = () => Object.entries(CARDS).filter(([, c]) => !c.until || Date.now() < c.until);
   function buildCards() {
-    const live = Object.entries(CARDS).filter(([, c]) => !c.until || Date.now() < c.until);
-    $('#home').innerHTML = live.map(([type, c]) => `
-      <div class="card card--${type}" role="button" tabindex="0" data-type="${type}"
-           aria-label="הוספת מכירה: ${c.label}, ${c.points} נקודות">
+    $('#home').innerHTML = liveCards().map(([type, c]) => `
+      <div class="card card--${type}" role="button" tabindex="0" data-type="${type}">
         <span class="card__face">
           <svg class="card__art" viewBox="0 0 400 194" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 0H212C150 60 92 94 0 108Z" fill="#fff" opacity=".06"/>
@@ -635,7 +656,7 @@
           <span class="card__content">
           <span class="card__plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></span>
           <span class="card__title">${c.label}</span>
-          <span class="card__pts">${c.points} נקודות</span>
+          <span class="card__pts"><b></b> נקודות</span>
           <svg class="card__chip" viewBox="0 0 52 40" aria-hidden="true">
             <defs><linearGradient id="g-${type}" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stop-color="#f6e3a1"/><stop offset=".5" stop-color="#d9b256"/><stop offset="1" stop-color="#f1d788"/>
@@ -653,14 +674,139 @@
 
   function buildLoans() {
     $('#loans').innerHTML = Object.entries(LOANS).map(([type, l]) => `
-      <button type="button" class="loan card--${type}" data-type="${type}" aria-label="הוספת מכירה: ${l.label}, ${l.points} נקודות">
+      <button type="button" class="loan card--${type}" data-type="${type}">
         <span class="loan__top">
           <span class="loan__plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></span>
           ${l.group ? `<span class="loan__group">${l.group}</span>` : ''}
         </span>
         <span class="loan__name">${l.name}</span>
-        <span class="loan__pts"><b>${l.points}</b> נקודות</span>
+        <span class="loan__pts"><b></b> נקודות</span>
       </button>`).join('');
+  }
+
+  // ---------- נקודות אישיות ----------
+  const pointsOf = (key) => state.points[key] ?? DEFAULTS[key];
+
+  // מעדכן את המספרים על הכרטיסים וההלוואות בלי לבנות אותם מחדש, כדי לא לבטל שאלות פתוחות
+  function applyPoints(points) {
+    state.points = cleanPoints(points);
+    document.querySelectorAll('.card[data-type], .loan[data-type]').forEach((el) => {
+      const type = el.dataset.type;
+      el.querySelector('.card__pts b, .loan__pts b').textContent = pointsOf(type);
+      el.setAttribute('aria-label', `הוספת מכירה: ${ITEMS[type].label}, ${pointsOf(type)} נקודות`);
+    });
+  }
+
+  function buildPoints() {
+    const rows = {
+      cards: [...liveCards().map(([k, c]) => [k, c.label]),
+        ...Object.entries(QUESTIONS).map(([k, q]) => [k, `תוספת: ${q.text.replace('?', '')}`])],
+      loans: Object.entries(LOANS).map(([k, l]) => [k, l.label]),
+    };
+    document.querySelectorAll('[data-points]').forEach((form) => {
+      form.querySelector('.prow').innerHTML = rows[form.dataset.points].map(([k, label]) =>
+        `<label><span>${label}</span><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr" data-key="${k}"></label>`).join('');
+    });
+  }
+  // dataset.was הוא הערך שהוצג: רק שדה ששונה ממנו נשמר. keepEdited לא נוגע בשדות שכבר נערכו.
+  function fillPoints(keepEdited) {
+    document.querySelectorAll('[data-points] input').forEach((i) => {
+      if (keepEdited && i.value !== i.dataset.was) return;
+      i.value = i.dataset.was = pointsOf(i.dataset.key);
+    });
+    if (keepEdited) return;
+    document.querySelectorAll('[data-points] .auth__error').forEach((e) => { e.hidden = true; });
+  }
+
+  async function submitPoints(e) {
+    e.preventDefault();
+    const form = e.currentTarget, err = form.querySelector('.auth__error'), btn = form.querySelector('[type="submit"]');
+    const user = state.user.id, edited = {};
+    if (btn.disabled) return;
+    err.hidden = true;
+    try {
+      for (const i of form.querySelectorAll('input')) {
+        const text = i.value.trim(), n = Number(text);
+        if (!/^\d+$/.test(text) || n < minPoints(i.dataset.key)) {
+          i.focus();
+          throw new Error(`${i.previousElementSibling.textContent}: צריך מספר שלם, ${minPoints(i.dataset.key)} ומעלה`);
+        }
+        if (text !== i.dataset.was) edited[i.dataset.key] = n;
+      }
+      btn.disabled = true;
+      // יוצאים מהערכים העדכניים בשרת, כדי לא לדרוס שינוי שנשמר במכשיר אחר
+      const latest = cleanPoints(await store.points());
+      if (state.user?.id !== user) return;
+      const points = cleanPoints({ ...latest, ...edited });
+      await store.savePoints(points);
+      if (state.user?.id !== user) return;
+      applyPoints(points);
+      form.querySelectorAll('input').forEach((i) => { i.value = i.dataset.was = pointsOf(i.dataset.key); });
+      fillPoints(true);
+      toast('הנקודות עודכנו');
+    } catch (ex) {
+      err.textContent = ex.message; err.hidden = false;
+    } finally { btn.disabled = false; }
+  }
+
+  // ---------- הוספת נקודות ידנית ----------
+  const isoDay = (d) => dayKey(d.getTime());
+  function renderEntryDate() {
+    const v = $('#entryDate').value;
+    $('#entryDateText').textContent = v ? dateText(...v.split('-').map(Number)) : 'בחירת תאריך';
+    $('#entryDateText').classList.toggle('is-empty', !v);
+  }
+  function openEntry() {
+    const now = new Date(), min = new Date(now.getFullYear() - 1, now.getMonth(), 1);
+    $('#entryPoints').value = '';
+    $('#entryError').hidden = true;
+    $('#entryDate').max = isoDay(now);
+    $('#entryDate').min = isoDay(min);
+    // בחודש הנוכחי ברירת המחדל היא היום, ובחודש קודם היא היום הראשון שלו
+    $('#entryDate').value = state.month === monthKey(now) ? isoDay(now) : `${state.month}-01`;
+    renderEntryDate();
+    $('#entryDialog').hidden = false;
+    document.documentElement.classList.add('is-locked');
+    $('#entryPoints').focus();
+  }
+  function closeEntry() {
+    if ($('#entryDialog').hidden) return;
+    $('#entryDialog').hidden = true;
+    document.documentElement.classList.remove('is-locked');
+    document.activeElement?.blur();
+  }
+  async function submitEntry(e) {
+    e.preventDefault();
+    const err = $('#entryError'), btn = $('#entrySubmit'), user = state.user.id;
+    const text = $('#entryPoints').value.replace(/[\s,]/g, ''), points = Number(text), day = $('#entryDate').value;
+    if (btn.disabled) return;
+    err.hidden = true;
+    try {
+      if (!/^\d+$/.test(text) || points < 1 || points > ENTRY_MAX) throw new Error(`מספר הנקודות צריך להיות מספר שלם, מ-1 עד ${fmt(ENTRY_MAX)}`);
+      const now = new Date(), [y, m, d] = day.split('-').map(Number);
+      if (!day) throw new Error('בחרו תאריך');
+      if (day > isoDay(now)) throw new Error('אי אפשר לבחור תאריך עתידי');
+      if (day < $('#entryDate').min) throw new Error('אפשר לבחור תאריך עד שנה אחורה');
+      btn.disabled = true;
+      const sale = await store.add(ENTRY, points, [], day === isoDay(now) ? undefined : new Date(y, m - 1, d, 12).getTime());
+      if (state.user?.id !== user) return;
+      const key = monthKey(new Date(sale.at));
+      closeEntry();
+      if (state.cache.has(key)) {
+        // רענון שרץ במקביל אולי כבר הביא את הרשומה מהשרת
+        const list = salesOf(key).filter((s) => s.id !== sale.id);
+        state.cache.set(key, [...list, { ...sale, savedAt: performance.now() }].sort((a, b) => b.at - a.at));
+      } else await loadMonth(key).catch(() => {});
+      state.month = key;
+      if (key < state.firstMonth) state.firstMonth = key;
+      render();
+      toast(`נוספו ${fmt(points)} נקודות`, { label: 'ביטול', run: () => {
+        const mine = salesOf(key).find((s) => s.id === sale.id);
+        if (mine) removeSale(mine);
+      } });
+    } catch (ex) {
+      err.textContent = ex.message; err.hidden = false;
+    } finally { btn.disabled = false; }
   }
 
   // המסך האחרון (כרטיסים או הלוואות) נשמר במכשיר לכל משתמש בנפרד, ונפתח שוב בכניסה הבאה
@@ -733,7 +879,7 @@
 
   async function addSale(type, cardEl, extras) {
     const card = ITEMS[type], now = monthKey(new Date());
-    const points = card.points + BONUS * extras.length;
+    const points = extras.reduce((n, k) => n + pointsOf(k), pointsOf(type));
     state.month = now; // מכירה חדשה תמיד נרשמת לחודש הנוכחי
     const sale = { id: 'tmp-' + Date.now(), type, points, extras, at: Date.now(), pending: true };
     salesOf(now).unshift(sale);
@@ -767,7 +913,7 @@
     render();
     try {
       await store.remove(sale.id);
-      toast('המכירה נמחקה');
+      toast(sale.type === ENTRY ? 'הנקודות נמחקו' : 'המכירה נמחקה');
     } catch (e) {
       state.removed.delete(sale.id);
       const now = salesOf(monthKey(new Date(sale.at)));
@@ -830,6 +976,15 @@
     state.confirm = null;
     state.view = 'home';
     state.kind = loadKind();
+    applyPoints(user.points);
+    fillPoints();
+    // הנקודות אולי עודכנו במכשיר אחר מאז הכניסה האחרונה כאן
+    const known = state.points;
+    store.points().then((points) => {
+      if (state.user?.id !== user.id || state.points !== known) return; // נשמר עדכון חדש יותר בינתיים
+      applyPoints(points);
+      fillPoints(state.view === 'account');
+    }).catch(() => {});
     state.month = monthKey(new Date());
     $('#userName').textContent = user.name;
     $('#auth').hidden = true;
@@ -859,6 +1014,9 @@
     $('#codeDialog').hidden = true;
     closeMonths();
     closeSim();
+    closeEntry();
+    applyPoints({});
+    document.querySelectorAll('.points').forEach((d) => { d.open = false; });
     document.querySelectorAll('#simDialog input').forEach((i) => { i.value = ''; });
     $('#passwordForm').reset();
     $('#adminList').replaceChildren();
@@ -871,6 +1029,8 @@
 
   buildCards();
   buildLoans();
+  buildPoints();
+  applyPoints({});
   setAuthMode('login');
 
   // נגיעה בכל מקום מחוץ לכרטיס שמציג שאלות מבטלת אותן, בלי לרשום מכירה
@@ -906,6 +1066,7 @@
     b.addEventListener('click', () => {
       if (b.dataset.view === 'admin' && !state.admin) return;
       state.view = b.dataset.view;
+      if (state.view === 'account') fillPoints();
       render();
       if (state.view === 'admin') loadAdmin();
     }));
@@ -949,14 +1110,29 @@
     try { await loadMonth(state.month); } catch (ex) { toast(ex.message); }
     render();
   });
+  document.querySelectorAll('[data-points]').forEach((form) => {
+    form.addEventListener('submit', submitPoints);
+    form.querySelector('[data-reset]').addEventListener('click', () =>
+      form.querySelectorAll('input').forEach((i) => { i.value = DEFAULTS[i.dataset.key]; }));
+  });
+  $('#entryOpen').addEventListener('click', openEntry);
+  $('#entryForm').addEventListener('submit', submitEntry);
+  $('#entryDate').addEventListener('input', renderEntryDate);
+  $('#entryDialog').addEventListener('click', (e) => {
+    if (e.target.closest('.sim__close') || !e.target.closest('.dialog')) closeEntry();
+  });
   $('#simOpen').addEventListener('click', openSim);
   $('#simDialog').addEventListener('click', (e) => {
     if (e.target.closest('#simClose') || !e.target.closest('.dialog')) closeSim(); // איקס או נגיעה ברקע
   });
   $('#simDialog').addEventListener('input', renderSim);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#simDialog').hidden) closeSim(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('#simDialog').hidden) closeSim();
+    closeEntry();
+  });
   // נגיעה בשדה מסמנת את כל המספר, כדי שהקלדה או מחיקה יחליפו אותו מיד
-  document.querySelectorAll('#simDialog .sfield input[type="text"]').forEach((i) =>
+  document.querySelectorAll('#simDialog .sfield input[type="text"], [data-points] input').forEach((i) =>
     i.addEventListener('focus', () => setTimeout(() => {
       if (document.activeElement === i) i.select(); // אחרי מעבר מהיר לשדה אחר, select היה מחזיר את הסמן לכאן
     })));
@@ -964,7 +1140,9 @@
     const n = simNum('#simAmount', '');
     if (n > 0) $('#simAmount').value = dec(n, 2);
   });
-  $('#simDate').addEventListener('click', () => { try { $('#simDate').showPicker(); } catch { /* הדפדפן פותח לבד */ } });
+  ['#simDate', '#entryDate'].forEach((id) => $(id).addEventListener('click', () => {
+    try { $(id).showPicker(); } catch { /* הדפדפן פותח לבד */ }
+  }));
   $('#logout').addEventListener('click', () => { $('#logoutDialog').hidden = false; });
   $('#logoutDialog').addEventListener('click', async (e) => {
     const ok = e.target.closest('#logoutOk');

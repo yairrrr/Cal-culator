@@ -4,17 +4,19 @@ create table public.sales (
   id        uuid primary key default gen_random_uuid(),
   user_id   uuid not null default auth.uid() references auth.users (id) on delete cascade,
   card_type text not null check (card_type in (
-    'cold', 'hot', 'other', 'conversion',
+    'cold', 'hot', 'other', 'conversion', 'manual', -- manual: נקודות שהמשתמש הוסיף ידנית
     'loan_express', 'loan_over', 'loan_express_new', 'loan_over_new', 'loan_express_cold', 'loan_over_cold',
     'loan_express_cold_new', 'loan_over_cold_new', 'loan_choice', 'loan_merge')),
-  points    integer not null check (points > 0),
-  extras    text[] not null default '{}', -- השאלות שנענו ב"כן"
+  points    integer not null check (points between 1 and 99999),
+  extras    text[] not null default '{}' -- השאלות שנענו ב"כן"
+            check (cardinality(extras) <= 10 and octet_length(array_to_string(extras, ',')) <= 500),
   sold_at   timestamptz not null default now()
 );
 
 create index sales_user_time on public.sales (user_id, sold_at desc);
 
 -- הרשאת גישה לטבלה למשתמשים מחוברים בלבד
+revoke all on public.sales from public, anon, authenticated; -- כולל truncate, שעוקף את RLS
 grant select, insert, delete on public.sales to authenticated;
 
 -- כל משתמש רואה, מוסיף ומוחק רק את המכירות של עצמו
