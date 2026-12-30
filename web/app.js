@@ -32,19 +32,19 @@
   const realSales = (list) => shown(list).filter((s) => s.type !== ENTRY);
   const TAP_GUARD = 350;  // מונע מהקשה כפולה לענות על שאלה שרק הופיעה
   const CARD_REST = 700;  // מונע מהקשה נוספת לפתוח מכירה חדשה מיד אחרי סיום
-  // שאלות כן/לא אחרי לחיצה על כרטיס; כל "כן" מוסיף BONUS נקודות
+  // שאלות כן/לא אחרי לחיצה על כרטיס; כל "כן" מוסיף את הנקודות של אותה תוספת
   const QUESTIONS = {
-    ultimate:  { text: 'הנפקה אולטימטיבית?', tag: 'אולטימטיבית' },
-    standing:  { text: 'העברת הו״ק?',        tag: 'הו״ק' },
-    marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט' },
+    ultimate:  { text: 'הנפקה אולטימטיבית?', tag: 'אולטימטיבית', points: 10 },
+    standing:  { text: 'העברת הו״ק?',        tag: 'הו״ק', points: 10 },
+    marketing: { text: 'דפי פירוט דיגיטליים?', tag: 'דפי פירוט', points: 10 },
   };
-  const BONUS = 10;
-  // הנקודות ניתנות לשינוי בהגדרות, לכל משתמש בנפרד. extra היא התוספת לכל "כן".
+  // הנקודות ניתנות לשינוי בהגדרות, לכל משתמש בנפרד: כרטיסים, הלוואות ותוספות
   const POINTS_MAX = 9999;
-  const DEFAULTS = { ...Object.fromEntries(Object.entries(ITEMS).map(([k, i]) => [k, i.points])), extra: BONUS };
+  const DEFAULTS = Object.fromEntries(Object.entries({ ...ITEMS, ...QUESTIONS }).map(([k, i]) => [k, i.points]));
+  const minPoints = (key) => (QUESTIONS[key] ? 0 : 1); // תוספת יכולה להיות שווה 0, מכירה לא
   // נשמרים רק ערכים ששונו ותקינים; כל השאר לפי ברירת המחדל
   const cleanPoints = (raw) => Object.fromEntries(Object.keys(DEFAULTS)
-    .filter((k) => Number.isInteger(raw?.[k]) && raw[k] > 0 && raw[k] <= POINTS_MAX && raw[k] !== DEFAULTS[k])
+    .filter((k) => Number.isInteger(raw?.[k]) && raw[k] >= minPoints(k) && raw[k] <= POINTS_MAX && raw[k] !== DEFAULTS[k])
     .map((k) => [k, raw[k]]));
   const BONUS_ENABLED = true; // false מסתיר את לשונית מחשבון הבונוס
   const MIN_WAGE = 35.4; // שכר המינימום לשעה מ-1.4.2026 (182 שעות בחודש); מתעדכן כל אפריל
@@ -698,7 +698,8 @@
 
   function buildPoints() {
     const rows = {
-      cards: [...liveCards().map(([k, c]) => [k, c.label]), ['extra', 'תוספת לכל ״כן״ בשאלות']],
+      cards: [...liveCards().map(([k, c]) => [k, c.label]), 
+        ...Object.entries(QUESTIONS).map(([k, q]) => [k, `תוספת: ${q.text.replace('?', '')}`])],
       loans: Object.entries(LOANS).map(([k, l]) => [k, l.label]),
     };
     document.querySelectorAll('[data-points]').forEach((form) => {
@@ -719,9 +720,9 @@
     try {
       for (const i of form.querySelectorAll('input')) {
         const text = i.value.trim(), n = Number(text);
-        if (!/^\d+$/.test(text) || n < 1) {
+        if (!/^\d+$/.test(text) || n < minPoints(i.dataset.key)) {
           i.focus();
-          throw new Error(`${i.previousElementSibling.textContent}: צריך מספר שלם, 1 ומעלה`);
+          throw new Error(`${i.previousElementSibling.textContent}: צריך מספר שלם, ${minPoints(i.dataset.key)} ומעלה`);
         }
         next[i.dataset.key] = n;
       }
@@ -865,7 +866,7 @@
 
   async function addSale(type, cardEl, extras) {
     const card = ITEMS[type], now = monthKey(new Date());
-    const points = pointsOf(type) + pointsOf('extra') * extras.length;
+    const points = extras.reduce((n, k) => n + pointsOf(k), pointsOf(type));
     state.month = now; // מכירה חדשה תמיד נרשמת לחודש הנוכחי
     const sale = { id: 'tmp-' + Date.now(), type, points, extras, at: Date.now(), pending: true };
     salesOf(now).unshift(sale);
