@@ -348,6 +348,7 @@
           li.querySelector('.sale__meta').append(tag);
         }
         const del = li.querySelector('.sale__del');
+        if (s.type === ENTRY) del.setAttribute('aria-label', 'מחיקת הנקודות');
         del.disabled = !!s.pending;
         if (state.confirm === s.id) {
           del.classList.add('is-confirm');
@@ -698,7 +699,7 @@
 
   function buildPoints() {
     const rows = {
-      cards: [...liveCards().map(([k, c]) => [k, c.label]), 
+      cards: [...liveCards().map(([k, c]) => [k, c.label]),
         ...Object.entries(QUESTIONS).map(([k, q]) => [k, `תוספת: ${q.text.replace('?', '')}`])],
       loans: Object.entries(LOANS).map(([k, l]) => [k, l.label]),
     };
@@ -707,15 +708,21 @@
         `<label><span>${label}</span><input type="text" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr" data-key="${k}"></label>`).join('');
     });
   }
-  function fillPoints() {
-    document.querySelectorAll('[data-points] input').forEach((i) => { i.value = pointsOf(i.dataset.key); });
+  // dataset.was הוא הערך שהוצג: רק שדה ששונה ממנו נשמר. keepEdited לא נוגע בשדות שכבר נערכו.
+  function fillPoints(keepEdited) {
+    document.querySelectorAll('[data-points] input').forEach((i) => {
+      if (keepEdited && i.value !== i.dataset.was) return;
+      i.value = i.dataset.was = pointsOf(i.dataset.key);
+    });
+    if (keepEdited) return;
     document.querySelectorAll('[data-points] .auth__error').forEach((e) => { e.hidden = true; });
   }
 
   async function submitPoints(e) {
     e.preventDefault();
     const form = e.currentTarget, err = form.querySelector('.auth__error'), btn = form.querySelector('[type="submit"]');
-    const user = state.user.id, next = { ...state.points };
+    const user = state.user.id, edited = {};
+    if (btn.disabled) return;
     err.hidden = true;
     try {
       for (const i of form.querySelectorAll('input')) {
@@ -724,13 +731,18 @@
           i.focus();
           throw new Error(`${i.previousElementSibling.textContent}: צריך מספר שלם, ${minPoints(i.dataset.key)} ומעלה`);
         }
-        next[i.dataset.key] = n;
+        if (text !== i.dataset.was) edited[i.dataset.key] = n;
       }
       btn.disabled = true;
-      const points = cleanPoints(next);
+      // יוצאים מהערכים העדכניים בשרת, כדי לא לדרוס שינוי שנשמר במכשיר אחר
+      const latest = cleanPoints(await store.points());
+      if (state.user?.id !== user) return;
+      const points = cleanPoints({ ...latest, ...edited });
       await store.savePoints(points);
       if (state.user?.id !== user) return;
       applyPoints(points);
+      form.querySelectorAll('input').forEach((i) => { i.value = i.dataset.was = pointsOf(i.dataset.key); });
+      fillPoints(true);
       toast('הנקודות עודכנו');
     } catch (ex) {
       err.textContent = ex.message; err.hidden = false;
@@ -767,6 +779,7 @@
     e.preventDefault();
     const err = $('#entryError'), btn = $('#entrySubmit'), user = state.user.id;
     const text = $('#entryPoints').value.replace(/[\s,]/g, ''), points = Number(text), day = $('#entryDate').value;
+    if (btn.disabled) return;
     err.hidden = true;
     try {
       if (!/^\d+$/.test(text) || points < 1 || points > ENTRY_MAX) throw new Error(`מספר הנקודות צריך להיות מספר שלם, מ-1 עד ${fmt(ENTRY_MAX)}`);
@@ -900,7 +913,7 @@
     render();
     try {
       await store.remove(sale.id);
-      toast('המכירה נמחקה');
+      toast(sale.type === ENTRY ? 'הנקודות נמחקו' : 'המכירה נמחקה');
     } catch (e) {
       state.removed.delete(sale.id);
       const now = salesOf(monthKey(new Date(sale.at)));
@@ -970,7 +983,7 @@
     store.points().then((points) => {
       if (state.user?.id !== user.id || state.points !== known) return; // נשמר עדכון חדש יותר בינתיים
       applyPoints(points);
-      if (state.view !== 'account') fillPoints();
+      fillPoints(state.view === 'account');
     }).catch(() => {});
     state.month = monthKey(new Date());
     $('#userName').textContent = user.name;
